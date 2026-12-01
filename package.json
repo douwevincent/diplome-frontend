@@ -1,0 +1,30 @@
+{
+  "name": "diplome-frontend",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@10.24.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev:admin": "corepack pnpm --filter @diplome/admin dev",
+    "dev:verifier": "corepack pnpm --filter @diplome/verifier dev",
+    "build": "corepack pnpm -r build",
+    "test": "corepack pnpm -r test",
+    "test:e2e": "playwright test",
+    "typecheck": "corepack pnpm -r typecheck",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "api:generate": "corepack pnpm --filter @diplome/api-client generate"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.56.1",
+    "@types/node": "^24.10.1",
+    "@eslint/js": "^9.39.1",
+    "eslint": "^9.39.1",
+    "eslint-plugin-vue": "^10.5.0",
+    "prettier": "^3.6.2",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.46.4"
+  }
+}

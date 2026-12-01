@@ -1,0 +1,9 @@
+{
+  "name": "@diplome/config",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    "./tsconfig": "./tsconfig.json"
+  }
+}

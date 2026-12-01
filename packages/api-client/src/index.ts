@@ -1,0 +1,504 @@
+export type DocumentStatus = 'VALID' | 'REVOKED' | 'REPLACED';
+export type UserRole = 'ADMIN' | 'USER' | 'ISSUER' | 'VERIFIER';
+export type VerificationOutcome =
+  | 'VALID'
+  | 'INVALID_SIGNATURE'
+  | 'UNKNOWN_KEY'
+  | 'REVOKED'
+  | 'REPLACED'
+  | 'NOT_FOUND'
+  | 'REGISTRY_MISMATCH'
+  | 'STALE_REGISTRY'
+  | 'UNSUPPORTED_VERSION';
+
+export interface PageResponse<T> {
+  content: T[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+  first: boolean;
+  last: boolean;
+}
+
+export interface Etudiant {
+  id: number;
+  matricule: string;
+  nom: string;
+  dateDeNaissance: string;
+  lieuDeNaissance: string;
+  deleted?: boolean;
+  deletedAt?: string | null;
+  deletedBy?: string | null;
+  deletionReason?: string | null;
+}
+
+export interface TypeDiplome {
+  id: number;
+  code: string;
+  description: string;
+}
+
+export interface Departement {
+  id: number;
+  code: string;
+  intitule: string;
+}
+
+export interface Specialite {
+  id: number;
+  code: string;
+  intitule: string;
+}
+
+export interface Parcours {
+  id: number;
+  specialite: Specialite;
+  departement: Departement;
+}
+
+export interface DiplomeListItem {
+  id: number;
+  numero: string;
+  documentId: string;
+  typeCode: string;
+  typeDescription: string;
+  matricule: string;
+  nom: string;
+  session: string;
+  mention: string;
+  anneeDelivrance: string;
+  status: DocumentStatus;
+  revision: number;
+  signed: boolean;
+  done: boolean;
+  signedAt?: string | null;
+  deleted: boolean;
+}
+
+export interface DiplomeDetail {
+  id: number;
+  numero: string;
+  typeDiplome: TypeDiplome;
+  session: string;
+  mention: string;
+  anneeDelivrance: string;
+  parcours: Parcours;
+  etudiant: Etudiant;
+  documentId: string;
+  revision: number;
+  status: DocumentStatus;
+  done: boolean;
+  signed: boolean;
+  keyId?: string | null;
+  signedAt?: string | null;
+  statusChangedAt?: string | null;
+  deletedAt?: string | null;
+  deletedBy?: string | null;
+  deletionReason?: string | null;
+}
+
+export interface DiplomeStats {
+  total: number;
+  valid: number;
+  revoked: number;
+  replaced: number;
+  signed: number;
+  unsigned: number;
+  generated: number;
+}
+
+export interface DiplomeOptions {
+  types: TypeDiplome[];
+  departements: Departement[];
+  specialites: Specialite[];
+  parcours: Parcours[];
+}
+
+export interface CreateDiplomaPayload {
+  id: null;
+  numeroDiplome: string;
+  typeDiplome: TypeDiplome;
+  session: string;
+  mention: string;
+  anneeDelivrance: string;
+  parcours: Parcours;
+  etudiant: {
+    id: null;
+    matricule: string;
+    nom: string;
+    dateDeNaissance: string;
+    lieuDeNaissance: string;
+  };
+}
+
+export interface StatusEvent {
+  oldStatus?: DocumentStatus | null;
+  newStatus: DocumentStatus;
+  reason?: string | null;
+  changedBy: string;
+  changedAt: string;
+  replacementDocumentId?: string | null;
+}
+
+export interface SignatureInfo {
+  id: number;
+  documentId: string;
+  revision: number;
+  keyId: string;
+  signedAt: string;
+  signedQr: string;
+}
+
+export interface ImportResult {
+  imported: number;
+  skipped: number;
+  errors: Array<{ row: number; message: string }>;
+}
+
+export interface User {
+  id: number;
+  username: string;
+  email: string;
+  locked: boolean;
+  activated: boolean;
+  role: UserRole;
+  deleted: boolean;
+  deletedAt?: string | null;
+  deletedBy?: string | null;
+  deletionReason?: string | null;
+}
+
+export interface ReferenceResource {
+  id: number;
+  code?: string | null;
+  label: string;
+  departementId?: number | null;
+  specialiteId?: number | null;
+  deleted: boolean;
+  deletedAt?: string | null;
+  deletedBy?: string | null;
+  deletionReason?: string | null;
+}
+
+export interface CreateUserPayload {
+  username: string;
+  email: string;
+  password: string;
+  role: UserRole;
+}
+
+export interface VerificationReport {
+  result: VerificationOutcome;
+  message: string;
+  keyId?: string | null;
+  claims?: Record<string, unknown> | null;
+  registryStatus?: DocumentStatus | null;
+  registryVersion?: number | null;
+  verifiedAt: string;
+}
+
+export interface DiplomaListParams {
+  q?: string;
+  status?: DocumentStatus;
+  signed?: boolean;
+  generated?: boolean;
+  includeDeleted?: boolean;
+  page?: number;
+  size?: number;
+  sort?: string;
+}
+
+export interface UserListParams {
+  q?: string;
+  role?: UserRole;
+  locked?: boolean;
+  activated?: boolean;
+  includeDeleted?: boolean;
+  page?: number;
+  size?: number;
+  sort?: string;
+}
+
+export type TokenProvider = () => string | null | undefined;
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly payload: unknown,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+export class DiplomeApiClient {
+  constructor(
+    private readonly baseUrl = '/api',
+    private readonly tokenProvider: TokenProvider = () => null,
+  ) {}
+
+  async login(username: string, password: string): Promise<string> {
+    const response = await this.request<{ jwt: string }>('/auth/authenticate', {
+      method: 'POST',
+      body: { username, password },
+    });
+    return response.jwt;
+  }
+
+  changePassword(currentPassword: string, newPassword: string): Promise<void> {
+    return this.request<void>('/auth/change-password', {
+      method: 'POST',
+      body: { currentPassword, newPassword },
+    });
+  }
+
+  listDiplomas(params: DiplomaListParams = {}): Promise<PageResponse<DiplomeListItem>> {
+    return this.request('/diplomes', { query: toQuery(params) });
+  }
+
+  createDiploma(payload: CreateDiplomaPayload): Promise<DiplomeDetail> {
+    return this.request('/diplomes', { method: 'POST', body: payload });
+  }
+
+  getDiploma(id: number): Promise<DiplomeDetail> {
+    return this.request(`/diplomes/${id}`);
+  }
+
+  getDiplomaByDocumentId(documentId: string): Promise<DiplomeDetail> {
+    return this.request(`/diplomes/document/${encodeURIComponent(documentId)}`);
+  }
+
+  getDiplomaHistory(id: number): Promise<StatusEvent[]> {
+    return this.request(`/diplomes/${id}/history`);
+  }
+
+  getSignature(id: number): Promise<SignatureInfo> {
+    return this.request(`/diplomes/${id}/signature`);
+  }
+
+  getStats(): Promise<DiplomeStats> {
+    return this.request('/diplomes/stats');
+  }
+
+  getOptions(): Promise<DiplomeOptions> {
+    return this.request('/diplomes/options');
+  }
+
+  signDiploma(id: number): Promise<unknown> {
+    return this.request(`/admin/documents/${id}/sign`, { method: 'POST' });
+  }
+
+  signPending(): Promise<{ signed: number }> {
+    return this.request('/admin/documents/sign-pending', { method: 'POST' });
+  }
+
+  revoke(documentId: string, reason: string): Promise<unknown> {
+    return this.request(`/admin/documents/${documentId}/revoke`, {
+      method: 'POST',
+      body: { reason },
+    });
+  }
+
+  replace(documentId: string, replacementDocumentId: string, reason: string): Promise<unknown> {
+    return this.request(`/admin/documents/${documentId}/replace`, {
+      method: 'POST',
+      body: { replacementDocumentId, reason },
+    });
+  }
+
+  importCsv(file: File): Promise<ImportResult> {
+    const body = new FormData();
+    body.append('file', file);
+    return this.request('/diplomes/import', { method: 'POST', formData: body });
+  }
+
+  downloadQr(id: number): Promise<DownloadFile> {
+    return this.download(`/diplomes/${id}/qr`);
+  }
+
+  downloadQrArchive(all = false): Promise<DownloadFile> {
+    return this.download(`/generate/qr?all=${all}`, { method: 'POST' });
+  }
+
+  downloadRegistrySnapshot(): Promise<DownloadFile> {
+    return this.download('/admin/registry/snapshot', { method: 'POST' });
+  }
+
+  downloadTrustBundle(): Promise<DownloadFile> {
+    return this.download('/admin/trust-bundle');
+  }
+
+  deleteDiploma(id: number, reason?: string): Promise<void> {
+    return this.request(`/diplomes/${id}`, {
+      method: 'DELETE',
+      query: reason ? { reason } : {},
+    });
+  }
+
+  listUsers(params: UserListParams = {}): Promise<PageResponse<User>> {
+    return this.request('/admin/utilisateurs', { query: toQuery(params) });
+  }
+
+  createUser(payload: CreateUserPayload): Promise<User> {
+    return this.request('/admin/utilisateurs', { method: 'POST', body: payload });
+  }
+
+  updateUserEmail(id: number, email: string): Promise<User> {
+    return this.request(`/admin/utilisateurs/${id}`, {
+      method: 'PUT',
+      body: { email },
+    });
+  }
+
+  changeUserRole(id: number, role: UserRole): Promise<User> {
+    return this.request(`/admin/utilisateurs/${id}/role`, {
+      method: 'PATCH',
+      body: { role },
+    });
+  }
+
+  lockUser(id: number): Promise<User> {
+    return this.request(`/admin/utilisateurs/${id}/lock`, { method: 'PATCH' });
+  }
+
+  unlockUser(id: number): Promise<User> {
+    return this.request(`/admin/utilisateurs/${id}/unlock`, { method: 'PATCH' });
+  }
+
+  resetUserPassword(id: number): Promise<{ temporaryPassword: string }> {
+    return this.request(`/admin/utilisateurs/${id}/reset-password`, { method: 'POST' });
+  }
+
+  deleteUser(id: number, reason?: string): Promise<void> {
+    return this.request(`/admin/utilisateurs/${id}`, {
+      method: 'DELETE',
+      query: reason ? { reason } : {},
+    });
+  }
+
+  listStudents(q = '', includeDeleted = false): Promise<PageResponse<Etudiant>> {
+    return this.request('/etudiants', { query: { q, includeDeleted, size: 100 } });
+  }
+
+  deleteStudent(id: number, reason?: string): Promise<void> {
+    return this.request(`/etudiants/${id}`, {
+      method: 'DELETE',
+      query: reason ? { reason } : {},
+    });
+  }
+
+  listReference(kind: 'departements' | 'specialites' | 'types-diplomes' | 'parcours', includeDeleted = false) {
+    return this.request<ReferenceResource[]>(`/${kind}`, { query: { includeDeleted } });
+  }
+
+  deleteReference(
+    kind: 'departements' | 'specialites' | 'types-diplomes' | 'parcours',
+    id: number,
+    reason?: string,
+  ): Promise<void> {
+    return this.request(`/${kind}/${id}`, {
+      method: 'DELETE',
+      query: reason ? { reason } : {},
+    });
+  }
+
+  private async request<T>(
+    path: string,
+    options: RequestOptions = {},
+  ): Promise<T> {
+    const headers = new Headers(options.headers);
+    const token = this.tokenProvider();
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+
+    let body: BodyInit | undefined;
+    if (options.formData) {
+      body = options.formData;
+    } else if (options.body !== undefined) {
+      headers.set('Content-Type', 'application/json');
+      body = JSON.stringify(options.body);
+    }
+
+    const response = await fetch(this.url(path, options.query), {
+      method: options.method ?? 'GET',
+      headers,
+      body,
+    });
+
+    if (!response.ok) {
+      let payload: unknown = null;
+      try {
+        payload = await response.json();
+      } catch {
+        payload = await response.text();
+      }
+      const message =
+        typeof payload === 'object' && payload && 'error' in payload
+          ? String(payload.error)
+          : `Erreur HTTP ${response.status}`;
+      throw new ApiError(message, response.status, payload);
+    }
+
+    if (response.status === 204) return undefined as T;
+    return (await response.json()) as T;
+  }
+
+  private async download(path: string, options: RequestOptions = {}): Promise<DownloadFile> {
+    const headers = new Headers(options.headers);
+    const token = this.tokenProvider();
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+    const response = await fetch(this.url(path, options.query), {
+      method: options.method ?? 'GET',
+      headers,
+    });
+    if (!response.ok) {
+      throw new ApiError(`Téléchargement impossible (${response.status})`, response.status, null);
+    }
+    const disposition = response.headers.get('Content-Disposition') ?? '';
+    const match = /filename="?([^";]+)"?/i.exec(disposition);
+    return {
+      blob: await response.blob(),
+      filename: match?.[1] ?? 'telechargement',
+    };
+  }
+
+  private url(path: string, query?: QueryValues): string {
+    const base = this.baseUrl.endsWith('/') ? this.baseUrl : `${this.baseUrl}/`;
+    const url = new URL(path.replace(/^\//, ''), `${window.location.origin}${base}`);
+    Object.entries(query ?? {}).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') {
+        url.searchParams.set(key, String(value));
+      }
+    });
+    return url.toString();
+  }
+}
+
+export interface DownloadFile {
+  blob: Blob;
+  filename: string;
+}
+
+type QueryValues = Record<string, string | number | boolean | undefined>;
+
+function toQuery(value: object): QueryValues {
+  return value as QueryValues;
+}
+
+interface RequestOptions {
+  method?: string;
+  body?: unknown;
+  formData?: FormData;
+  query?: QueryValues;
+  headers?: HeadersInit;
+}
+
+export function saveDownload(file: DownloadFile): void {
+  const href = URL.createObjectURL(file.blob);
+  const anchor = document.createElement('a');
+  anchor.href = href;
+  anchor.download = file.filename;
+  anchor.click();
+  URL.revokeObjectURL(href);
+}
