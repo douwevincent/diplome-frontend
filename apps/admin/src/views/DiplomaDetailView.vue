@@ -3,7 +3,13 @@ import { onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import type { DiplomeDetail, SignatureInfo, StatusEvent } from '@diplome/api-client';
 import { saveDownload } from '@diplome/api-client';
-import { BaseButton, StatusBadge, formatDate, formatDateOnly } from '@diplome/ui';
+import {
+  AppIcon,
+  BaseButton,
+  StatusBadge,
+  formatDate,
+  formatDateOnly,
+} from '@diplome/ui';
 import { api } from '../services/api';
 
 const route = useRoute();
@@ -102,148 +108,205 @@ onMounted(load);
 </script>
 
 <template>
-  <section v-if="diploma">
-    <div class="page-header">
+  <section v-if="diploma" class="detail-page">
+    <div class="page-header detail-header">
       <div>
-        <p class="muted">Diplôme {{ diploma.numero }}</p>
+        <div class="page-header__eyebrow">
+          <span>Diplôme</span>
+          <span class="mono">{{ diploma.numero }}</span>
+          <StatusBadge :status="diploma.status" />
+        </div>
         <h1>{{ diploma.etudiant.nom }}</h1>
       </div>
-      <StatusBadge :status="diploma.status ?? 'VALID'" />
+      <div class="actions">
+        <BaseButton v-if="!diploma.signed && !diploma.deletedAt" :disabled="loading" @click="sign">
+          <AppIcon name="signature" :size="17" />
+          Signer le diplôme
+        </BaseButton>
+        <BaseButton v-if="diploma.signed" :disabled="loading" @click="downloadQr">
+          <AppIcon name="download" :size="17" />
+          Télécharger le QR
+        </BaseButton>
+        <BaseButton v-if="diploma.signed" variant="secondary" @click="revealSignature">
+          <AppIcon name="file" :size="17" />
+          Afficher le JWS
+        </BaseButton>
+      </div>
     </div>
 
-    <p v-if="error" class="error">{{ error }}</p>
-    <p v-if="message" class="success">{{ message }}</p>
+    <p v-if="error" class="error" role="alert">
+      <AppIcon name="alert" :size="18" />
+      <span>{{ error }}</span>
+    </p>
+    <p v-if="message" class="success" role="status">
+      <AppIcon name="check" :size="18" />
+      <span>{{ message }}</span>
+    </p>
 
-    <div class="detail-grid">
-      <article class="panel identity">
-        <h2>Informations signées</h2>
-        <dl>
-          <dt>Matricule</dt><dd>{{ diploma.etudiant.matricule }}</dd>
-          <dt>Né(e) le</dt><dd>{{ formatDateOnly(diploma.etudiant.dateDeNaissance) }}</dd>
-          <dt>À</dt><dd>{{ diploma.etudiant.lieuDeNaissance }}</dd>
-          <dt>Type</dt><dd>{{ diploma.typeDiplome.description }}</dd>
-          <dt>Département</dt><dd>{{ diploma.parcours.departement.intitule }}</dd>
-          <dt>Spécialité</dt><dd>{{ diploma.parcours.specialite.intitule }}</dd>
-          <dt>Session</dt><dd>{{ diploma.session }}</dd>
-          <dt>Mention</dt><dd>{{ diploma.mention }}</dd>
-          <dt>Document ID</dt><dd class="mono">{{ diploma.documentId }}</dd>
-          <dt>Révision</dt><dd>{{ diploma.revision }}</dd>
-          <dt>Clé</dt><dd>{{ diploma.keyId ?? 'Non signé' }}</dd>
-          <dt>Signé le</dt><dd>{{ formatDate(diploma.signedAt) }}</dd>
+    <div class="detail-layout">
+      <article class="panel" aria-labelledby="signed-info-title">
+        <div class="panel-heading">
+          <h2 id="signed-info-title">Informations signées</h2>
+        </div>
+        <dl class="detail-list">
+          <div><dt>Matricule</dt><dd class="mono">{{ diploma.etudiant.matricule }}</dd></div>
+          <div>
+            <dt>Date et lieu de naissance</dt>
+            <dd>
+              {{ formatDateOnly(diploma.etudiant.dateDeNaissance) }} à
+              {{ diploma.etudiant.lieuDeNaissance }}
+            </dd>
+          </div>
+          <div><dt>Type</dt><dd>{{ diploma.typeDiplome.description }}</dd></div>
+          <div><dt>Département</dt><dd>{{ diploma.parcours.departement.intitule }}</dd></div>
+          <div><dt>Spécialité</dt><dd>{{ diploma.parcours.specialite.intitule }}</dd></div>
+          <div><dt>Session</dt><dd>{{ diploma.session }}</dd></div>
+          <div><dt>Mention</dt><dd>{{ diploma.mention }}</dd></div>
+          <div><dt>Document ID</dt><dd class="mono">{{ diploma.documentId }}</dd></div>
+          <div><dt>Révision</dt><dd>{{ diploma.revision }}</dd></div>
+          <div><dt>Clé</dt><dd class="mono">{{ diploma.keyId ?? 'Non signé' }}</dd></div>
+          <div><dt>Date et heure de signature</dt><dd>{{ formatDate(diploma.signedAt) }}</dd></div>
         </dl>
       </article>
 
-      <aside class="panel actions-panel">
-        <h2>Actions</h2>
-        <div class="stack">
-          <BaseButton v-if="!diploma.signed && !diploma.deletedAt" :disabled="loading" @click="sign">
-            Signer le diplôme
-          </BaseButton>
-          <BaseButton v-if="diploma.signed" variant="secondary" @click="downloadQr">
-            Télécharger le QR
-          </BaseButton>
-          <BaseButton v-if="diploma.signed" variant="ghost" @click="revealSignature">
-            Afficher le JWS
-          </BaseButton>
-          <BaseButton v-if="diploma.status === 'VALID' && diploma.signed" variant="ghost" @click="revoke">
-            Révoquer
-          </BaseButton>
-          <BaseButton v-if="diploma.status === 'VALID' && diploma.signed" variant="ghost" @click="replace">
-            Remplacer
-          </BaseButton>
-          <BaseButton
-            v-if="!diploma.signed && !diploma.done && !diploma.deletedAt"
-            variant="danger"
-            @click="deleteDraft"
-          >
-            Supprimer le brouillon
+      <aside class="panel control-card" aria-labelledby="control-title">
+        <div class="panel-heading">
+          <h2 id="control-title">Contrôle du diplôme</h2>
+        </div>
+        <div class="qr-preview">
+          <AppIcon name="qr" :size="104" :stroke-width="1.3" />
+          <span class="muted">
+            {{ diploma.signed ? 'Un QR signé est disponible pour ce diplôme.' : 'QR non généré avant signature.' }}
+          </span>
+        </div>
+        <dl class="detail-list control-list">
+          <div>
+            <dt>Statut de signature</dt>
+            <dd>{{ diploma.signed ? 'Signé' : 'En attente' }}</dd>
+          </div>
+          <div>
+            <dt>Clé de confiance</dt>
+            <dd class="mono">{{ diploma.keyId ?? '—' }}</dd>
+          </div>
+        </dl>
+
+        <div v-if="signature" class="signature-box">
+          <label class="field" for="signed-jws">
+            <span>JWS signé</span>
+            <textarea id="signed-jws" :value="signature.signedQr" readonly />
+          </label>
+          <BaseButton variant="secondary" @click="copySignature">
+            <AppIcon name="copy" :size="17" />
+            Copier le JWS
           </BaseButton>
         </div>
 
-        <div v-if="signature" class="signature-box">
-          <textarea readonly :value="signature.signedQr" />
-          <BaseButton variant="secondary" @click="copySignature">Copier</BaseButton>
+        <div v-if="diploma.status === 'VALID' && diploma.signed" class="stack lifecycle-actions">
+          <BaseButton variant="ghost" @click="revoke">
+            <AppIcon name="x" :size="17" />
+            Révoquer le diplôme
+          </BaseButton>
+          <BaseButton variant="ghost" @click="replace">
+            <AppIcon name="refresh" :size="17" />
+            Remplacer le diplôme
+          </BaseButton>
         </div>
+        <BaseButton
+          v-if="!diploma.signed && !diploma.done && !diploma.deletedAt"
+          variant="danger"
+          @click="deleteDraft"
+        >
+          <AppIcon name="trash" :size="17" />
+          Supprimer le brouillon
+        </BaseButton>
+        <p class="server-note">
+          <AppIcon name="shield" :size="17" />
+          <span>
+            Le jeton JWS embarque les données signées et permet une vérification hors ligne
+            sans accès au serveur.
+          </span>
+        </p>
       </aside>
     </div>
 
-    <article class="panel history">
-      <h2>Historique</h2>
-      <table>
-        <thead>
-          <tr><th>Date</th><th>Transition</th><th>Motif</th><th>Auteur</th></tr>
-        </thead>
-        <tbody>
-          <tr v-for="event in history" :key="`${event.changedAt}-${event.newStatus}`">
-            <td>{{ formatDate(event.changedAt) }}</td>
-            <td>{{ event.oldStatus ?? '—' }} → {{ event.newStatus }}</td>
-            <td>{{ event.reason ?? '—' }}</td>
-            <td>{{ event.changedBy }}</td>
-          </tr>
-          <tr v-if="!history.length"><td colspan="4" class="empty">Aucun événement.</td></tr>
-        </tbody>
-      </table>
+    <article class="panel history-panel" aria-labelledby="history-title">
+      <div class="panel-heading">
+        <h2 id="history-title">Historique</h2>
+      </div>
+      <div class="table-region" role="region" aria-labelledby="history-title" tabindex="0">
+        <table class="data-table">
+          <caption>Historique des changements de statut du diplôme</caption>
+          <thead>
+            <tr>
+              <th scope="col">Date</th>
+              <th scope="col">Transition</th>
+              <th scope="col">Motif</th>
+              <th scope="col">Auteur</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="event in history" :key="`${event.changedAt}-${event.newStatus}`">
+              <td data-label="Date">{{ formatDate(event.changedAt) }}</td>
+              <td data-label="Transition">
+                {{ event.oldStatus ?? '—' }} → {{ event.newStatus }}
+              </td>
+              <td data-label="Motif">{{ event.reason ?? '—' }}</td>
+              <td data-label="Auteur" class="mono">{{ event.changedBy }}</td>
+            </tr>
+            <tr v-if="!history.length">
+              <td colspan="4" class="empty">Aucun événement.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </article>
   </section>
-  <div v-else class="panel empty">{{ error || 'Chargement…' }}</div>
+  <div v-else class="panel empty">
+    <p v-if="error" class="error">{{ error }}</p>
+    <span v-else>Chargement…</span>
+  </div>
 </template>
 
 <style scoped>
-.detail-grid {
+.detail-page {
   display: grid;
-  gap: 1rem;
-  grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
-  margin-bottom: 1rem;
+  gap: 1.5rem;
 }
 
-.identity h2,
-.actions-panel h2,
-.history h2 {
-  margin-top: 0;
+.detail-header {
+  align-items: flex-end;
 }
 
-dl {
-  display: grid;
-  gap: 0.6rem 1rem;
-  grid-template-columns: 150px minmax(0, 1fr);
+.control-list {
+  grid-template-columns: 1fr;
 }
 
-dt {
-  color: #667487;
-  font-size: 0.85rem;
+.control-list > div {
+  align-items: center;
+  display: flex;
 }
 
-dd {
-  font-weight: 650;
+.control-list dd {
+  text-align: end;
+}
+
+.lifecycle-actions {
+  border-block-start: 1px solid var(--color-outline);
+  padding-block-start: 0.75rem;
+}
+
+.history-panel {
+  overflow: hidden;
+  padding: 0;
+}
+
+.history-panel .panel-heading {
   margin: 0;
+  padding: 1rem 1.25rem;
 }
 
-.mono,
-textarea {
-  font-family: 'DejaVu Sans Mono', ui-monospace, monospace;
-}
-
-.stack {
-  display: grid;
-  gap: 0.6rem;
-}
-
-.signature-box {
-  display: grid;
-  gap: 0.5rem;
-  margin-top: 1rem;
-}
-
-textarea {
-  font-size: 0.72rem;
-  min-height: 160px;
-  resize: vertical;
-  width: 100%;
-}
-
-@media (max-width: 1000px) {
-  .detail-grid {
-    grid-template-columns: 1fr;
-  }
+.history-panel .table-region {
+  border: 0;
+  border-radius: 0;
 }
 </style>

@@ -1,0 +1,389 @@
+<!DOCTYPE html><html lang="fr"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Référentiels et étudiants — ENSP Maroua</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#0B2E4F',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#D2E4FF',
+        'on-primary-container': '#001C37',
+        'secondary': '#174A78',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#EAF1FF',
+        'on-secondary-container': '#003258',
+        'accent': '#F2B544',
+        'on-accent': '#271900',
+        'accent-container': '#FFEED9',
+        'on-accent-container': '#422C00',
+        'success': '#0F766E',
+        'on-success': '#FFFFFF',
+        'success-container': '#F2FFFC',
+        'on-success-container': '#003733',
+        'warning': '#B7791F',
+        'on-warning': '#2A1700',
+        'warning-container': '#FFEEDE',
+        'on-warning-container': '#472A00',
+        'error': '#B4232D',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFEDEB',
+        'on-error-container': '#68000F',
+        'background': '#F3F6F8',
+        'on-background': '#142433',
+        'surface': '#FFFFFF',
+        'on-surface': '#142433',
+        'surface-secondary': '#EAF0F4',
+        'on-surface-secondary': '#142433',
+        'outline': '#D8E1E8',
+        'outline-strong': '#B8C8DC',
+        'muted': '#56677A',
+        'nav-surface': '#0B2E4F',
+        'on-nav-surface': '#FFFFFF',
+        'nav-muted': '#ABC9F2',
+        'nav-active-bg': '#174A78',
+      },
+      borderRadius: {
+        'xs': '4px',
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '10px',
+        'lg': '12px',
+        'xl': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Libre Franklin"', 'sans-serif'],
+        'headline': ['"Libre Franklin"', 'sans-serif'],
+        'body': ['"Source Sans 3"', 'sans-serif'],
+        'label': ['"Source Sans 3"', 'sans-serif'],
+        'mono': ['"IBM Plex Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['34px', { lineHeight: '40px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'display-lg-mobile': ['26px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'headline-sm': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&amp;family=Libre+Franklin:wght@600;700&amp;family=Source+Sans+3:wght@400;600&amp;display=swap" rel="stylesheet">
+</head>
+<body class="bg-background text-on-background font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col min-[900px]:flex-row" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <div id="drawer-backdrop" class="fixed inset-0 bg-on-surface/50 z-40 hidden min-[900px]:hidden" aria-hidden="true"></div>
+
+    <!-- Left Sidebar -->
+    <aside id="admin-sidebar" aria-label="Navigation principale" class="fixed inset-y-0 left-0 z-50 w-[260px] shrink-0 bg-nav-surface text-on-nav-surface flex flex-col justify-between min-h-[1024px] transform -translate-x-full min-[900px]:translate-x-0 min-[900px]:static transition-transform duration-surface-enter ease-surface-enter" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div>
+        <div class="px-5 py-5 border-b border-on-nav-surface/10 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrCmpxUT0DOV-Dsb5sB8aXvKqFSHqYESpaCM_-doeeA6pgNZ7ORVt1LYrCq3ifxdUwBObV1zCK6Y_Y01jtGVjmBNjmU3WQrJR9sZ8_2mefa_Xc_0K6ncHROuIADInbAfKSBG6-YaVFKS_xERDsL6Msx5Vy5w28laOatzozkXS53Y72a1o44LzyIcQ9JTbzlTW1WxoErpXPjYsK2AYQYitqCA6Ohd7h09fMIl2dFo_hkrjc5wpmUR0za1BBxD" alt="Logo ENSP Maroua" class="w-10 h-10 rounded-sm bg-surface p-0.5 object-contain shrink-0">
+            <div class="min-w-0">
+              <div class="font-headline text-label-lg text-on-nav-surface leading-tight">Diplômes</div>
+              <div class="text-body-sm text-nav-muted leading-tight">Administration</div>
+            </div>
+          </div>
+          <button id="close-drawer-btn" type="button" aria-label="Fermer le menu" class="min-[900px]:hidden inline-flex items-center justify-center w-10 h-10 rounded-md text-on-nav-surface hover:bg-nav-active-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
+          </button>
+        </div>
+
+        <nav class="px-3 py-4 flex flex-col gap-1" aria-label="Menu d&#39;administration">
+          <a href="../dashboard/TableauDeBord.html" class="flex items-center gap-3 px-3 py-2.5 min-h-[44px] rounded-md text-nav-muted hover:bg-nav-active-bg/60 hover:text-on-nav-surface font-body text-body-md transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+            <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="9" x="3" y="3" rx="1"></rect><rect width="7" height="5" x="14" y="3" rx="1"></rect><rect width="7" height="9" x="14" y="12" rx="1"></rect><rect width="7" height="5" x="3" y="16" rx="1"></rect></svg>
+            <span>Tableau de bord</span>
+          </a>
+          <a href="../diplomas-list/Diplomes.html" class="flex items-center gap-3 px-3 py-2.5 min-h-[44px] rounded-md text-nav-muted hover:bg-nav-active-bg/60 hover:text-on-nav-surface font-body text-body-md transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+            <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"></path><path d="M14 2v4a2 2 0 0 0 2 2h4"></path><path d="M10 9H8"></path><path d="M16 13H8"></path><path d="M16 17H8"></path></svg>
+            <span>Diplômes</span>
+          </a>
+          <a href="../create-diploma/NouveauDiplome.html" class="flex items-center gap-3 px-3 py-2.5 min-h-[44px] rounded-md text-nav-muted hover:bg-nav-active-bg/60 hover:text-on-nav-surface font-body text-body-md transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+            <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>
+            <span>Nouveau diplôme</span>
+          </a>
+          <a href="../users/Utilisateurs.html" class="flex items-center gap-3 px-3 py-2.5 min-h-[44px] rounded-md text-nav-muted hover:bg-nav-active-bg/60 hover:text-on-nav-surface font-body text-body-md transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+            <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+            <span>Utilisateurs</span>
+          </a>
+          <a href="../reference-data/ReferentielsEtudiants.html" aria-current="page" class="flex items-center gap-3 px-3 py-2.5 min-h-[44px] rounded-md bg-nav-active-bg text-on-nav-surface border-l-4 border-accent font-label text-label-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+            <svg class="w-5 h-5 shrink-0 text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"></path></svg>
+            <span>Référentiels</span>
+          </a>
+          <a href="../registry-keys/RegistreEtCles.html" class="flex items-center gap-3 px-3 py-2.5 min-h-[44px] rounded-md text-nav-muted hover:bg-nav-active-bg/60 hover:text-on-nav-surface font-body text-body-md transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+            <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"></path><path d="m21 2-9.6 9.6"></path><circle cx="7.5" cy="15.5" r="5.5"></circle></svg>
+            <span>Registre et clés</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="px-4 py-4 border-t border-on-nav-surface/10 flex flex-col gap-3">
+        <div class="flex items-center gap-2 text-body-sm text-nav-muted">
+          <svg class="w-4 h-4 shrink-0 text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+          <span>Session sécurisée</span>
+        </div>
+        <div class="flex flex-col">
+          <span class="font-label text-label-md text-on-nav-surface">Dr. Hamadou Bello</span>
+          <span class="text-body-sm text-nav-muted">Administrateur</span>
+        </div>
+        <a href="../login/Connexion.html" class="inline-flex items-center justify-center gap-2 min-h-[44px] px-3 py-2 rounded-md border border-on-nav-surface/20 text-on-nav-surface hover:bg-nav-active-bg font-label text-label-md transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" x2="9" y1="12" y2="12"></line></svg>
+          <span>Déconnexion</span>
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="flex-1 min-w-0 flex flex-col">
+      <header class="bg-surface border-b border-outline px-4 min-[900px]:px-8 py-3 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3 min-w-0">
+          <button id="open-drawer-btn" type="button" aria-label="Ouvrir le menu de navigation" aria-expanded="false" aria-controls="admin-sidebar" class="min-[900px]:hidden inline-flex items-center justify-center w-11 h-11 rounded-md border border-outline text-on-surface hover:bg-surface-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" x2="20" y1="12" y2="12"></line><line x1="4" x2="20" y1="6" y2="6"></line><line x1="4" x2="20" y1="18" y2="18"></line></svg>
+          </button>
+          <nav aria-label="Fil d&#39;Ariane" class="flex items-center gap-2 text-body-sm">
+            <span class="text-muted">Administration</span>
+            <span class="text-muted" aria-hidden="true">/</span>
+            <span class="font-label text-label-md text-on-surface">Référentiels et étudiants</span>
+          </nav>
+        </div>
+
+        <div class="flex items-center gap-4">
+          <div class="hidden sm:flex items-center gap-3">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm bg-success-container text-on-success-container font-label text-label-sm">Registre opérationnel</span>
+            <span class="text-body-sm text-muted hidden md:inline tabular-nums">Dernière synchronisation : aujourd&#39;hui à 12:40</span>
+          </div>
+          <div class="w-9 h-9 rounded-md bg-primary text-on-primary flex items-center justify-center font-label text-label-md shrink-0" title="Dr. Hamadou Bello">HB</div>
+        </div>
+      </header>
+
+      <main class="flex-1 w-full max-w-[1280px] mx-auto px-4 min-[900px]:px-8 py-6 min-[900px]:py-8 flex flex-col gap-6">
+        <div>
+          <h1 class="font-headline text-display-lg-mobile md:text-headline-lg text-on-surface">Référentiels et étudiants</h1>
+          <p class="text-body-md text-muted mt-1">Les suppressions sont logiques et refusées si la ressource est utilisée.</p>
+        </div>
+
+        <!-- Search Region -->
+        <search aria-label="Rechercher dans les référentiels et étudiants" class="bg-surface border border-outline rounded-lg p-5 shadow-sm">
+          <form class="flex flex-col sm:flex-row sm:items-end gap-4">
+            <div class="flex-1 flex flex-col gap-1.5">
+              <label for="search-ref" class="font-label text-label-md text-on-surface">Matricule ou nom de l&#39;étudiant</label>
+              <input id="search-ref" type="search" placeholder="ex. MAT-2024007 ou Aïssatou" class="min-h-[44px] px-3.5 py-2 rounded-md bg-surface border border-outline-strong text-body-md text-on-surface placeholder:text-muted focus:border-secondary focus:ring-2 focus:ring-secondary/20 focus:outline-none">
+            </div>
+            <label class="inline-flex items-center gap-2 min-h-[44px] text-body-md text-on-surface cursor-pointer">
+              <input type="checkbox" checked class="w-4 h-4 rounded-xs border-outline-strong text-primary focus:ring-secondary">
+              <span>Inclure les éléments supprimés</span>
+            </label>
+            <button type="submit" class="inline-flex items-center justify-center min-h-[44px] px-5 py-2 rounded-md bg-secondary text-on-secondary font-label text-label-lg hover:bg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+              Rechercher
+            </button>
+          </form>
+        </search>
+
+        <!-- Four Reference Panels -->
+        <section aria-label="Panneaux de référentiels" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <!-- Départements -->
+          <article class="bg-surface border border-outline rounded-lg p-5 shadow-sm flex flex-col gap-3">
+            <header class="flex items-center justify-between border-b border-outline pb-2.5">
+              <h2 class="font-headline text-headline-md text-on-surface">Départements</h2>
+              <button type="button" class="text-body-sm font-label text-secondary hover:underline">+ Ajouter</button>
+            </header>
+            <ul class="divide-y divide-outline text-body-md">
+              <li class="py-2.5 flex items-center justify-between gap-2">
+                <span class="text-on-surface">Informatique et Télécommunications</span>
+                <button type="button" class="text-body-sm font-label text-error hover:underline">Supprimer</button>
+              </li>
+              <li class="py-2.5 flex items-center justify-between gap-2">
+                <span class="text-on-surface">Génie Civil et Architecture</span>
+                <button type="button" class="text-body-sm font-label text-error hover:underline">Supprimer</button>
+              </li>
+              <li class="py-2.5 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="line-through text-muted">Ancien Département Mines</span>
+                  <span class="px-2 py-0.5 rounded-sm bg-error-container text-on-error-container font-label text-label-sm">Supprimé</span>
+                </div>
+                <span class="text-body-sm text-muted">Archivé</span>
+              </li>
+            </ul>
+          </article>
+
+          <!-- Spécialités -->
+          <article class="bg-surface border border-outline rounded-lg p-5 shadow-sm flex flex-col gap-3">
+            <header class="flex items-center justify-between border-b border-outline pb-2.5">
+              <h2 class="font-headline text-headline-md text-on-surface">Spécialités</h2>
+              <button type="button" class="text-body-sm font-label text-secondary hover:underline">+ Ajouter</button>
+            </header>
+            <ul class="divide-y divide-outline text-body-md">
+              <li class="py-2.5 flex items-center justify-between gap-2">
+                <span class="text-on-surface">Génie informatique</span>
+                <button type="button" class="text-body-sm font-label text-error hover:underline">Supprimer</button>
+              </li>
+              <li class="py-2.5 flex items-center justify-between gap-2">
+                <span class="text-on-surface">Génie civil</span>
+                <button type="button" class="text-body-sm font-label text-error hover:underline">Supprimer</button>
+              </li>
+              <li class="py-2.5 flex items-center justify-between gap-2">
+                <span class="text-on-surface">Électrotechnique</span>
+                <button type="button" class="text-body-sm font-label text-error hover:underline">Supprimer</button>
+              </li>
+            </ul>
+          </article>
+
+          <!-- Types de diplômes -->
+          <article class="bg-surface border border-outline rounded-lg p-5 shadow-sm flex flex-col gap-3">
+            <header class="flex items-center justify-between border-b border-outline pb-2.5">
+              <h2 class="font-headline text-headline-md text-on-surface">Types de diplômes</h2>
+              <button type="button" class="text-body-sm font-label text-secondary hover:underline">+ Ajouter</button>
+            </header>
+            <ul class="divide-y divide-outline text-body-md">
+              <li class="py-2.5 flex items-center justify-between gap-2">
+                <span class="text-on-surface">Ingénieur de Conception</span>
+                <button type="button" class="text-body-sm font-label text-error hover:underline">Supprimer</button>
+              </li>
+              <li class="py-2.5 flex items-center justify-between gap-2">
+                <span class="text-on-surface">Ingénieur des Travaux</span>
+                <button type="button" class="text-body-sm font-label text-error hover:underline">Supprimer</button>
+              </li>
+              <li class="py-2.5 flex items-center justify-between gap-2">
+                <span class="text-on-surface">Master Recherche</span>
+                <button type="button" class="text-body-sm font-label text-error hover:underline">Supprimer</button>
+              </li>
+            </ul>
+          </article>
+
+          <!-- Parcours -->
+          <article class="bg-surface border border-outline rounded-lg p-5 shadow-sm flex flex-col gap-3">
+            <header class="flex items-center justify-between border-b border-outline pb-2.5">
+              <h2 class="font-headline text-headline-md text-on-surface">Parcours</h2>
+              <button type="button" class="text-body-sm font-label text-secondary hover:underline">+ Ajouter</button>
+            </header>
+            <ul class="divide-y divide-outline text-body-md">
+              <li class="py-2.5 flex items-center justify-between gap-2">
+                <span class="text-on-surface">Mathématiques appliquées</span>
+                <button type="button" class="text-body-sm font-label text-error hover:underline">Supprimer</button>
+              </li>
+              <li class="py-2.5 flex items-center justify-between gap-2">
+                <span class="text-on-surface">Systèmes d&#39;information</span>
+                <button type="button" class="text-body-sm font-label text-error hover:underline">Supprimer</button>
+              </li>
+              <li class="py-2.5 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="line-through text-muted">Maintenance Industrielle 2018</span>
+                  <span class="px-2 py-0.5 rounded-sm bg-error-container text-on-error-container font-label text-label-sm">Supprimé</span>
+                </div>
+                <span class="text-body-sm text-muted">Archivé</span>
+              </li>
+            </ul>
+          </article>
+        </section>
+
+        <!-- Students Panel -->
+        <section aria-labelledby="heading-students" class="bg-surface border border-outline rounded-lg shadow-sm overflow-hidden">
+          <div class="px-5 py-4 border-b border-outline flex items-center justify-between gap-4">
+            <h2 id="heading-students" class="font-headline text-headline-md text-on-surface">Étudiants</h2>
+            <span class="text-body-sm text-muted tabular-nums">3 dossiers affichés</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <caption class="sr-only">Liste des étudiants enregistrés</caption>
+              <thead class="bg-surface-secondary border-b border-outline">
+                <tr>
+                  <th scope="col" class="px-4 py-3 font-label text-label-sm uppercase tracking-wide text-on-surface-secondary">Matricule</th>
+                  <th scope="col" class="px-4 py-3 font-label text-label-sm uppercase tracking-wide text-on-surface-secondary">Nom</th>
+                  <th scope="col" class="px-4 py-3 font-label text-label-sm uppercase tracking-wide text-on-surface-secondary">Naissance</th>
+                  <th scope="col" class="px-4 py-3 font-label text-label-sm uppercase tracking-wide text-on-surface-secondary text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-outline">
+                <tr>
+                  <td class="px-4 py-3.5 font-mono text-mono-sm text-on-surface tabular-nums">MAT-2024007</td>
+                  <td class="px-4 py-3.5 text-body-md font-semibold text-on-surface">Aïssatou Ngo Bakari</td>
+                  <td class="px-4 py-3.5 text-body-md text-on-surface">14 avr. 2002 à Maroua</td>
+                  <td class="px-4 py-3.5 text-right">
+                    <button type="button" class="px-3 py-1.5 rounded-md border border-error/30 bg-error-container text-on-error-container font-label text-label-sm hover:bg-error hover:text-on-error">Supprimer</button>
+                  </td>
+                </tr>
+                <tr>
+                  <td class="px-4 py-3.5 font-mono text-mono-sm text-on-surface tabular-nums">MAT-2023114</td>
+                  <td class="px-4 py-3.5 text-body-md font-semibold text-on-surface">Samuel Moussa</td>
+                  <td class="px-4 py-3.5 text-body-md text-on-surface">22 sept. 2001 à Garoua</td>
+                  <td class="px-4 py-3.5 text-right">
+                    <button type="button" class="px-3 py-1.5 rounded-md border border-error/30 bg-error-container text-on-error-container font-label text-label-sm hover:bg-error hover:text-on-error">Supprimer</button>
+                  </td>
+                </tr>
+                <tr>
+                  <td class="px-4 py-3.5 font-mono text-mono-sm text-on-surface tabular-nums">MAT-2022891</td>
+                  <td class="px-4 py-3.5 text-body-md font-semibold text-on-surface">Clarisse Mbaïnaou</td>
+                  <td class="px-4 py-3.5 text-body-md text-on-surface">05 janv. 2000 à Ngaoundéré</td>
+                  <td class="px-4 py-3.5 text-right">
+                    <button type="button" class="px-3 py-1.5 rounded-md border border-error/30 bg-error-container text-on-error-container font-label text-label-sm hover:bg-error hover:text-on-error">Supprimer</button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    (function() {
+      const openBtn = document.getElementById('open-drawer-btn');
+      const closeBtn = document.getElementById('close-drawer-btn');
+      const sidebar = document.getElementById('admin-sidebar');
+      const backdrop = document.getElementById('drawer-backdrop');
+      function setOpen(isOpen) {
+        if (!sidebar || !backdrop || !openBtn) return;
+        sidebar.classList.toggle('-translate-x-full', !isOpen);
+        backdrop.classList.toggle('hidden', !isOpen);
+        openBtn.setAttribute('aria-expanded', String(isOpen));
+      }
+      if (openBtn) openBtn.addEventListener('click', () => setOpen(true));
+      if (closeBtn) closeBtn.addEventListener('click', () => setOpen(false));
+      if (backdrop) backdrop.addEventListener('click', () => setOpen(false));
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setOpen(false); });
+    })();
+  </script>
+
+
+</body></html>

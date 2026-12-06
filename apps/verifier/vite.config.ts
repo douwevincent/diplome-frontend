@@ -9,13 +9,13 @@ export default defineConfig({
     vue(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icon.svg'],
+      includeAssets: ['icon.svg', 'ensp-logo.png'],
       manifest: {
         name: 'Vérification des diplômes ENSP Maroua',
         short_name: 'Diplômes ENSP',
         description: 'Vérification hors ligne des QR codes de diplômes signés.',
-        theme_color: '#173f6b',
-        background_color: '#eef3f8',
+        theme_color: '#0b2e4f',
+        background_color: '#f3f6f8',
         display: 'standalone',
         start_url: './',
         icons: [
@@ -28,7 +28,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         navigateFallback: '/verify/index.html',
       },
     }),

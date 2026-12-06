@@ -1,0 +1,244 @@
+<!DOCTYPE html><html lang="fr"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>États de résultat de vérification — ENSP Maroua</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#0B2E4F',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#D2E4FF',
+        'on-primary-container': '#001C37',
+        'secondary': '#174A78',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#EAF1FF',
+        'on-secondary-container': '#003258',
+        'accent': '#F2B544',
+        'on-accent': '#271900',
+        'accent-container': '#FFEED9',
+        'on-accent-container': '#422C00',
+        'success': '#0F766E',
+        'on-success': '#FFFFFF',
+        'success-container': '#F2FFFC',
+        'on-success-container': '#003733',
+        'warning': '#B7791F',
+        'on-warning': '#2A1700',
+        'warning-container': '#FFEEDE',
+        'on-warning-container': '#472A00',
+        'error': '#B4232D',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFEDEB',
+        'on-error-container': '#68000F',
+        'background': '#F3F6F8',
+        'on-background': '#142433',
+        'surface': '#FFFFFF',
+        'on-surface': '#142433',
+        'surface-secondary': '#EAF0F4',
+        'on-surface-secondary': '#142433',
+        'outline': '#D8E1E8',
+        'outline-strong': '#B8C8DC',
+        'muted': '#56677A',
+        'nav-surface': '#0B2E4F',
+        'on-nav-surface': '#FFFFFF',
+        'nav-muted': '#ABC9F2',
+        'nav-active-bg': '#174A78',
+      },
+      borderRadius: {
+        'xs': '4px',
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '10px',
+        'lg': '12px',
+        'xl': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Libre Franklin"', 'sans-serif'],
+        'headline': ['"Libre Franklin"', 'sans-serif'],
+        'body': ['"Source Sans 3"', 'sans-serif'],
+        'label': ['"Source Sans 3"', 'sans-serif'],
+        'mono': ['"IBM Plex Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['34px', { lineHeight: '40px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'display-lg-mobile': ['26px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'headline-sm': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&amp;family=Libre+Franklin:wght@600;700&amp;family=Source+Sans+3:wght@400;600&amp;display=swap" rel="stylesheet">
+</head>
+<body class="bg-background text-on-background font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Public Header -->
+    <header class="bg-primary text-on-primary">
+      <div class="max-w-[1120px] mx-auto px-4 sm:px-8 py-5 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-3.5">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrCmpxUT0DOV-Dsb5sB8aXvKqFSHqYESpaCM_-doeeA6pgNZ7ORVt1LYrCq3ifxdUwBObV1zCK6Y_Y01jtGVjmBNjmU3WQrJR9sZ8_2mefa_Xc_0K6ncHROuIADInbAfKSBG6-YaVFKS_xERDsL6Msx5Vy5w28laOatzozkXS53Y72a1o44LzyIcQ9JTbzlTW1WxoErpXPjYsK2AYQYitqCA6Ohd7h09fMIl2dFo_hkrjc5wpmUR0za1BBxD" alt="Logo ENSP Maroua" class="w-10 h-10 rounded-sm bg-surface p-0.5 object-contain shrink-0">
+          <div>
+            <div class="text-body-sm text-nav-muted">École Nationale Supérieure Polytechnique de Maroua</div>
+            <h1 class="font-headline text-headline-md text-on-primary">États de résultat du vérificateur hors ligne</h1>
+          </div>
+        </div>
+        <a href="../offline-verifier/VerificateurHorsLigne.html" class="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-md border border-on-primary/25 text-on-primary hover:bg-secondary font-label text-label-md">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path></svg>
+          <span>Retour au vérificateur</span>
+        </a>
+      </div>
+    </header>
+
+    <main class="flex-1 w-full max-w-[1120px] mx-auto px-4 sm:px-8 py-8 flex flex-col gap-5">
+      <p class="text-body-md text-muted">Référentiel des sept verdicts possibles lors du contrôle local d&#39;un QR code JWS.</p>
+
+      <!-- 1. VALID -->
+      <article class="bg-success-container border-2 border-success rounded-lg p-5 flex flex-col gap-4">
+        <div class="flex items-start gap-3.5">
+          <div class="w-10 h-10 rounded-md bg-success text-on-success flex items-center justify-center shrink-0" aria-hidden="true">
+            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>
+          </div>
+          <div class="flex-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-2 py-0.5 rounded-sm bg-success text-on-success font-label text-label-sm">VALIDE</span>
+              <h2 class="font-headline text-headline-md text-on-success-container">Diplôme valide</h2>
+            </div>
+            <p class="text-body-md text-on-success-container mt-1">La signature cryptographique est authentique et le titre est actif dans l&#39;instantané du registre.</p>
+          </div>
+        </div>
+        <div class="bg-surface rounded-md p-3.5 border border-success/20 grid grid-cols-2 sm:grid-cols-4 gap-3 text-body-sm">
+          <div><span class="block text-muted font-label text-label-sm">Numéro</span><span class="font-mono text-mono-sm text-on-surface">DIP-2026-001284</span></div>
+          <div><span class="block text-muted font-label text-label-sm">Matricule</span><span class="font-mono text-mono-sm text-on-surface">MAT-2024007</span></div>
+          <div><span class="block text-muted font-label text-label-sm">Nom</span><span class="font-semibold text-on-surface">Aïssatou Ngo Bakari</span></div>
+          <div><span class="block text-muted font-label text-label-sm">Registre</span><span class="font-mono text-mono-sm text-on-surface">2026.12.06</span></div>
+        </div>
+      </article>
+
+      <!-- 2. REVOKED -->
+      <article class="bg-error-container border-2 border-error rounded-lg p-5 flex items-start gap-3.5">
+        <div class="w-10 h-10 rounded-md bg-error text-on-error flex items-center justify-center shrink-0" aria-hidden="true">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="m15 9-6 6"></path><path d="m9 9 6 6"></path></svg>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2 py-0.5 rounded-sm bg-error text-on-error font-label text-label-sm">RÉVOQUÉ</span>
+            <h2 class="font-headline text-headline-md text-on-error-container">Diplôme révoqué</h2>
+          </div>
+          <p class="text-body-md text-on-error-container mt-1">Ce diplôme a été révoqué par l&#39;institution. Le document présenté ne doit pas être considéré comme actuellement valide.</p>
+        </div>
+      </article>
+
+      <!-- 3. REPLACED -->
+      <article class="bg-warning-container border-2 border-warning rounded-lg p-5 flex items-start gap-3.5">
+        <div class="w-10 h-10 rounded-md bg-warning text-on-warning flex items-center justify-center shrink-0" aria-hidden="true">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"></path><path d="M3 11v-1a4 4 0 0 1 4-4h14"></path><path d="m7 22-4-4 4-4"></path><path d="M21 13v1a4 4 0 0 1-4 4H3"></path></svg>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2 py-0.5 rounded-sm bg-warning text-on-warning font-label text-label-sm">REMPLACÉ</span>
+            <h2 class="font-headline text-headline-md text-on-warning-container">Diplôme remplacé</h2>
+          </div>
+          <p class="text-body-md text-on-warning-container mt-1">Un autre diplôme plus récent remplace ce titre (révision supérieure). Demandez la version actualisée au titulaire.</p>
+        </div>
+      </article>
+
+      <!-- 4. INVALID SIGNATURE -->
+      <article class="bg-error-container border-2 border-error rounded-lg p-5 flex items-start gap-3.5">
+        <div class="w-10 h-10 rounded-md bg-error text-on-error flex items-center justify-center shrink-0" aria-hidden="true">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><path d="m14.5 9-5 5"></path><path d="m9.5 9 5 5"></path></svg>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2 py-0.5 rounded-sm bg-error text-on-error font-label text-label-sm">SIGNATURE INVALIDE</span>
+            <h2 class="font-headline text-headline-md text-on-error-container">Signature invalide</h2>
+          </div>
+          <p class="text-body-md text-on-error-container mt-1">La vérification cryptographique a échoué : le contenu JWS a peut-être été modifié, falsifié ou corrompu lors de la lecture.</p>
+        </div>
+      </article>
+
+      <!-- 5. UNKNOWN KEY -->
+      <article class="bg-warning-container border-2 border-warning rounded-lg p-5 flex items-start gap-3.5">
+        <div class="w-10 h-10 rounded-md bg-warning text-on-warning flex items-center justify-center shrink-0" aria-hidden="true">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"></path><path d="m21 2-9.6 9.6"></path><circle cx="7.5" cy="15.5" r="5.5"></circle></svg>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2 py-0.5 rounded-sm bg-warning text-on-warning font-label text-label-sm">CLÉ INCONNUE</span>
+            <h2 class="font-headline text-headline-md text-on-warning-container">Clé de signature inconnue</h2>
+          </div>
+          <p class="text-body-md text-on-warning-container mt-1">L&#39;identifiant de clé du QR code ne figure pas dans le bundle chargé. Importez un bundle de confiance mis à jour.</p>
+        </div>
+      </article>
+
+      <!-- 6. STALE REGISTRY -->
+      <article class="bg-warning-container border-2 border-warning rounded-lg p-5 flex items-start gap-3.5">
+        <div class="w-10 h-10 rounded-md bg-warning text-on-warning flex items-center justify-center shrink-0" aria-hidden="true">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2 py-0.5 rounded-sm bg-warning text-on-warning font-label text-label-sm">REGISTRE ANCIEN</span>
+            <h2 class="font-headline text-headline-md text-on-warning-container">Registre trop ancien</h2>
+          </div>
+          <p class="text-body-md text-on-warning-container mt-1">La date de l&#39;instantané du registre importé dépasse le délai maximal autorisé. Actualisez le fichier d&#39;instantané signé.</p>
+        </div>
+      </article>
+
+      <!-- 7. REGISTRY MISMATCH -->
+      <article class="bg-error-container border-2 border-error rounded-lg p-5 flex items-start gap-3.5">
+        <div class="w-10 h-10 rounded-md bg-error text-on-error flex items-center justify-center shrink-0" aria-hidden="true">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2 py-0.5 rounded-sm bg-error text-on-error font-label text-label-sm">INCOHÉRENCE</span>
+            <h2 class="font-headline text-headline-md text-on-error-container">Données du registre incohérentes</h2>
+          </div>
+          <p class="text-body-md text-on-error-container mt-1">Les informations contenues dans le QR code et celles enregistrées dans l&#39;instantané du registre ne correspondent pas.</p>
+        </div>
+      </article>
+    </main>
+  </div>
+
+
+</body></html>

@@ -1,51 +1,192 @@
 <script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RouterView, useRoute, useRouter } from 'vue-router';
+import { AppIcon, type AppIconName } from '@diplome/ui';
 import { useAuthStore } from './stores/auth';
-import { computed } from 'vue';
 
 const auth = useAuthStore();
 const router = useRouter();
 const route = useRoute();
+const menuOpen = ref(false);
+const menuButton = ref<HTMLButtonElement | null>(null);
+const closeButton = ref<HTMLButtonElement | null>(null);
+
+const navigation: Array<{ label: string; to: string; icon: AppIconName }> = [
+  { label: 'Tableau de bord', to: '/', icon: 'dashboard' },
+  { label: 'Diplômes', to: '/diplomes', icon: 'diplomas' },
+  { label: 'Nouveau diplôme', to: '/diplomes/nouveau', icon: 'plus' },
+  { label: 'Utilisateurs', to: '/utilisateurs', icon: 'users' },
+  { label: 'Référentiels', to: '/referentiels', icon: 'book' },
+  { label: 'Registre et clés', to: '/registre', icon: 'key' },
+];
 
 const isPublic = computed(() => Boolean(route.meta.public));
+const pageTitle = computed(() => {
+  if (route.path === '/') return 'Tableau de bord';
+  if (route.path === '/diplomes') return 'Diplômes';
+  if (route.path === '/diplomes/nouveau') return 'Nouveau diplôme';
+  if (route.path.startsWith('/diplomes/')) return 'Détail du diplôme';
+  if (route.path === '/utilisateurs') return 'Utilisateurs';
+  if (route.path === '/referentiels') return 'Référentiels et étudiants';
+  if (route.path === '/registre') return 'Registre et clés';
+  return 'Administration';
+});
+const initials = computed(() => {
+  const username = auth.username?.trim();
+  if (!username) return 'AD';
+  return username
+    .split(/[.\s_-]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join('');
+});
+
+watch(
+  () => route.fullPath,
+  () => {
+    menuOpen.value = false;
+  },
+);
+
+watch(menuOpen, async (open) => {
+  document.body.style.overflow = open ? 'hidden' : '';
+  if (open) {
+    await nextTick();
+    closeButton.value?.focus();
+  }
+});
+
+function toggleMenu(): void {
+  menuOpen.value = !menuOpen.value;
+}
+
+function closeMenu(restoreFocus = true): void {
+  if (!menuOpen.value) return;
+  menuOpen.value = false;
+  if (restoreFocus) menuButton.value?.focus();
+}
+
+function handleKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Escape' && menuOpen.value) closeMenu();
+}
 
 function logout(): void {
   auth.logout();
   router.push('/login');
 }
+
+onMounted(() => document.addEventListener('keydown', handleKeydown));
+onBeforeUnmount(() => {
+  document.removeEventListener('keydown', handleKeydown);
+  document.body.style.overflow = '';
+});
 </script>
 
 <template>
   <div v-if="isPublic" class="public-shell">
     <RouterView />
   </div>
-  <div v-else class="app-shell">
-    <aside class="sidebar">
-      <div class="brand">
-        <span class="brand__mark">ENSP</span>
-        <div>
-          <strong>Diplômes</strong>
-          <small>Administration</small>
+
+  <div v-else class="admin-shell">
+    <a class="skip-link" href="#main-content">Aller au contenu principal</a>
+
+    <button
+      v-if="menuOpen"
+      type="button"
+      class="sidebar-backdrop"
+      aria-label="Fermer le menu de navigation"
+      @click="closeMenu()"
+    />
+
+    <aside
+      id="admin-sidebar"
+      class="admin-sidebar"
+      :class="{ 'is-open': menuOpen }"
+      aria-label="Navigation principale"
+    >
+      <div>
+        <div class="sidebar-brand">
+          <img src="/ensp-logo.png" alt="Logo de l’ENSP Maroua" width="42" height="42" />
+          <div>
+            <strong>Diplômes</strong>
+            <span>Administration</span>
+          </div>
+          <button
+            ref="closeButton"
+            type="button"
+            class="sidebar-icon-button sidebar-close"
+            aria-label="Fermer le menu"
+            @click="closeMenu()"
+          >
+            <AppIcon name="close" :size="20" />
+          </button>
         </div>
+
+        <nav class="sidebar-nav" aria-label="Menu d’administration">
+          <RouterLink
+            v-for="item in navigation"
+            :key="item.to"
+            :to="item.to"
+            class="sidebar-link"
+            :exact-active-class="item.to === '/' ? 'is-active' : ''"
+            :active-class="item.to === '/' ? '' : 'is-active'"
+          >
+            <AppIcon :name="item.icon" :size="20" />
+            <span>{{ item.label }}</span>
+          </RouterLink>
+        </nav>
       </div>
-      <nav>
-        <RouterLink to="/">Tableau de bord</RouterLink>
-        <RouterLink to="/diplomes">Diplômes</RouterLink>
-        <RouterLink to="/diplomes/nouveau">Nouveau diplôme</RouterLink>
-        <RouterLink to="/utilisateurs">Utilisateurs</RouterLink>
-        <RouterLink to="/referentiels">Référentiels</RouterLink>
-        <RouterLink to="/registre">Registre et clés</RouterLink>
-      </nav>
-      <button class="logout" @click="logout">Déconnexion</button>
+
+      <div class="sidebar-footer">
+        <div class="session-state">
+          <AppIcon name="lock" :size="16" />
+          <span>Session sécurisée</span>
+        </div>
+        <div class="sidebar-user">
+          <strong>{{ auth.username ?? 'Administrateur' }}</strong>
+          <span>Administrateur</span>
+        </div>
+        <button type="button" class="sidebar-logout" @click="logout">
+          <AppIcon name="logout" :size="17" />
+          <span>Déconnexion</span>
+        </button>
+      </div>
     </aside>
-    <main>
-      <header class="topbar">
-        <div>
-          <small>Session administrateur</small>
-          <strong>{{ auth.username }}</strong>
+
+    <div class="admin-main" :inert="menuOpen || undefined">
+      <header class="admin-topbar">
+        <div class="topbar-location">
+          <button
+            ref="menuButton"
+            type="button"
+            class="sidebar-icon-button mobile-menu-button"
+            aria-label="Ouvrir le menu de navigation"
+            :aria-expanded="menuOpen"
+            aria-controls="admin-sidebar"
+            @click="toggleMenu"
+          >
+            <AppIcon name="menu" :size="21" />
+          </button>
+          <nav aria-label="Fil d’Ariane" class="breadcrumbs">
+            <span>Administration</span>
+            <span aria-hidden="true">/</span>
+            <strong>{{ pageTitle }}</strong>
+          </nav>
+        </div>
+        <div class="topbar-session">
+          <span class="registry-online">
+            <AppIcon name="check" :size="14" :stroke-width="2" />
+            Registre opérationnel
+          </span>
+          <span class="topbar-note">Session sécurisée</span>
+          <span class="user-avatar" :title="auth.username ?? 'Administrateur'">{{ initials }}</span>
         </div>
       </header>
-      <RouterView />
-    </main>
+
+      <main id="main-content" class="admin-content" tabindex="-1">
+        <RouterView />
+      </main>
+    </div>
   </div>
 </template>

@@ -1,0 +1,179 @@
+<!DOCTYPE html><html lang="fr"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vérificateur hors ligne (Mobile) — ENSP Maroua</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#0B2E4F',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#D2E4FF',
+        'on-primary-container': '#001C37',
+        'secondary': '#174A78',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#EAF1FF',
+        'on-secondary-container': '#003258',
+        'accent': '#F2B544',
+        'on-accent': '#271900',
+        'accent-container': '#FFEED9',
+        'on-accent-container': '#422C00',
+        'success': '#0F766E',
+        'on-success': '#FFFFFF',
+        'success-container': '#F2FFFC',
+        'on-success-container': '#003733',
+        'warning': '#B7791F',
+        'on-warning': '#2A1700',
+        'warning-container': '#FFEEDE',
+        'on-warning-container': '#472A00',
+        'error': '#B4232D',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFEDEB',
+        'on-error-container': '#68000F',
+        'background': '#F3F6F8',
+        'on-background': '#142433',
+        'surface': '#FFFFFF',
+        'on-surface': '#142433',
+        'surface-secondary': '#EAF0F4',
+        'on-surface-secondary': '#142433',
+        'outline': '#D8E1E8',
+        'outline-strong': '#B8C8DC',
+        'muted': '#56677A',
+        'nav-surface': '#0B2E4F',
+        'on-nav-surface': '#FFFFFF',
+        'nav-muted': '#ABC9F2',
+        'nav-active-bg': '#174A78',
+      },
+      borderRadius: {
+        'xs': '4px',
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '10px',
+        'lg': '12px',
+        'xl': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Libre Franklin"', 'sans-serif'],
+        'headline': ['"Libre Franklin"', 'sans-serif'],
+        'body': ['"Source Sans 3"', 'sans-serif'],
+        'label': ['"Source Sans 3"', 'sans-serif'],
+        'mono': ['"IBM Plex Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['34px', { lineHeight: '40px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'display-lg-mobile': ['26px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'headline-sm': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&amp;family=Libre+Franklin:wght@600;700&amp;family=Source+Sans+3:wght@400;600&amp;display=swap" rel="stylesheet">
+</head>
+<body class="bg-background text-on-background font-body antialiased">
+  <div class="min-h-[884px] flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <!-- Compact Mobile Public Header -->
+    <header class="bg-primary text-on-primary px-4 py-5 flex flex-col gap-3">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-3">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrCmpxUT0DOV-Dsb5sB8aXvKqFSHqYESpaCM_-doeeA6pgNZ7ORVt1LYrCq3ifxdUwBObV1zCK6Y_Y01jtGVjmBNjmU3WQrJR9sZ8_2mefa_Xc_0K6ncHROuIADInbAfKSBG6-YaVFKS_xERDsL6Msx5Vy5w28laOatzozkXS53Y72a1o44LzyIcQ9JTbzlTW1WxoErpXPjYsK2AYQYitqCA6Ohd7h09fMIl2dFo_hkrjc5wpmUR0za1BBxD" alt="Logo ENSP Maroua" class="w-10 h-10 rounded-sm bg-surface p-0.5 object-contain shrink-0">
+          <span class="font-headline text-label-lg text-on-primary leading-tight">ENSP Maroua</span>
+        </div>
+        <span class="px-2.5 py-1 rounded-sm bg-success-container text-on-success-container font-label text-label-sm shrink-0">Hors ligne actif</span>
+      </div>
+      <div>
+        <h1 class="font-headline text-display-lg-mobile text-on-primary">Vérification d&#39;un diplôme</h1>
+        <p class="text-body-sm text-nav-muted mt-1">Aucune donnée n&#39;est envoyée à un serveur.</p>
+      </div>
+    </header>
+
+    <main class="flex-1 px-4 py-5 flex flex-col gap-4">
+      <!-- Step 1 -->
+      <section class="bg-surface border border-outline rounded-lg p-4 shadow-sm flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="font-headline text-headline-sm text-on-surface">1. Scanner le QR code</h2>
+          <button type="button" class="min-h-[44px] px-3.5 py-2 rounded-md bg-primary text-on-primary font-label text-label-md">Ouvrir la caméra</button>
+        </div>
+        <div class="bg-background border border-outline-strong rounded-md p-4 flex flex-col items-center justify-center gap-2 text-center">
+          <div class="w-24 h-24 border-2 border-dashed border-secondary rounded-md flex items-center justify-center">
+            <svg class="w-8 h-8 text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect width="5" height="5" x="3" y="3" rx="1"></rect><rect width="5" height="5" x="16" y="3" rx="1"></rect><rect width="5" height="5" x="3" y="16" rx="1"></rect><path d="M21 16h-3a2 2 0 0 0-2 2v3"></path></svg>
+          </div>
+          <span class="text-body-sm text-muted">Placez le QR code dans le cadre</span>
+        </div>
+      </section>
+
+      <!-- Step 2 -->
+      <section class="bg-surface border border-outline rounded-lg p-4 shadow-sm flex flex-col gap-2.5">
+        <h2 class="font-headline text-headline-sm text-on-surface">2. Fichiers de confiance</h2>
+        <div class="flex items-center justify-between gap-2 bg-background border border-outline rounded-md px-3 py-2.5">
+          <span class="text-body-sm text-on-surface font-semibold truncate">ensp-root-2026.pem</span>
+          <span class="px-2 py-0.5 rounded-sm bg-success-container text-on-success-container font-label text-label-sm shrink-0">Chargé</span>
+        </div>
+        <div class="flex items-center justify-between gap-2 bg-background border border-outline rounded-md px-3 py-2.5">
+          <span class="text-body-sm text-on-surface font-semibold truncate">trust-bundle.jws</span>
+          <span class="px-2 py-0.5 rounded-sm bg-success-container text-on-success-container font-label text-label-sm shrink-0">Chargé</span>
+        </div>
+        <div class="flex items-center justify-between gap-2 bg-background border border-dashed border-outline-strong rounded-md px-3 py-2.5">
+          <span class="text-body-sm text-muted">Instantané du registre</span>
+          <button type="button" class="px-2.5 py-1 rounded-sm bg-secondary text-on-secondary font-label text-label-sm">Choisir</button>
+        </div>
+      </section>
+
+      <!-- Step 3 + Valid Card -->
+      <section class="bg-success-container border-2 border-success rounded-lg p-4 flex flex-col gap-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-md bg-success text-on-success flex items-center justify-center shrink-0" aria-hidden="true">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25"><path d="M20 6 9 17l-5-5"></path></svg>
+          </div>
+          <h2 class="font-headline text-headline-md text-on-success-container">Diplôme valide</h2>
+        </div>
+        <dl class="bg-surface rounded-md p-3 border border-success/20 grid grid-cols-2 gap-2 text-body-sm">
+          <div><dt class="text-muted font-label text-label-sm">Numéro</dt><dd class="font-mono text-mono-sm text-on-surface">DIP-2026-001284</dd></div>
+          <div><dt class="text-muted font-label text-label-sm">Matricule</dt><dd class="font-mono text-mono-sm text-on-surface">MAT-2024007</dd></div>
+          <div class="col-span-2"><dt class="text-muted font-label text-label-sm">Titulaire</dt><dd class="font-semibold text-on-surface">Aïssatou Ngo Bakari</dd></div>
+        </dl>
+      </section>
+    </main>
+  </div>
+
+
+</body></html>

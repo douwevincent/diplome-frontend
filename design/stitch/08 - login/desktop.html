@@ -1,0 +1,210 @@
+<!DOCTYPE html><html lang="fr"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Connexion — ENSP Maroua</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#0B2E4F',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#D2E4FF',
+        'on-primary-container': '#001C37',
+        'secondary': '#174A78',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#EAF1FF',
+        'on-secondary-container': '#003258',
+        'accent': '#F2B544',
+        'on-accent': '#271900',
+        'accent-container': '#FFEED9',
+        'on-accent-container': '#422C00',
+        'success': '#0F766E',
+        'on-success': '#FFFFFF',
+        'success-container': '#F2FFFC',
+        'on-success-container': '#003733',
+        'warning': '#B7791F',
+        'on-warning': '#2A1700',
+        'warning-container': '#FFEEDE',
+        'on-warning-container': '#472A00',
+        'error': '#B4232D',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFEDEB',
+        'on-error-container': '#68000F',
+        'background': '#F3F6F8',
+        'on-background': '#142433',
+        'surface': '#FFFFFF',
+        'on-surface': '#142433',
+        'surface-secondary': '#EAF0F4',
+        'on-surface-secondary': '#142433',
+        'outline': '#D8E1E8',
+        'outline-strong': '#B8C8DC',
+        'muted': '#56677A',
+        'nav-surface': '#0B2E4F',
+        'on-nav-surface': '#FFFFFF',
+        'nav-muted': '#ABC9F2',
+        'nav-active-bg': '#174A78',
+      },
+      borderRadius: {
+        'xs': '4px',
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '10px',
+        'lg': '12px',
+        'xl': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Libre Franklin"', 'sans-serif'],
+        'headline': ['"Libre Franklin"', 'sans-serif'],
+        'body': ['"Source Sans 3"', 'sans-serif'],
+        'label': ['"Source Sans 3"', 'sans-serif'],
+        'mono': ['"IBM Plex Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['34px', { lineHeight: '40px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'display-lg-mobile': ['26px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'headline-sm': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&amp;family=Libre+Franklin:wght@600;700&amp;family=Source+Sans+3:wght@400;600&amp;display=swap" rel="stylesheet">
+</head>
+<body class="bg-background text-on-background font-body antialiased">
+  <div class="min-h-[1024px] grid grid-cols-1 lg:grid-cols-12" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Left Institutional Panel -->
+    <aside class="lg:col-span-5 bg-primary text-on-primary p-6 sm:p-10 lg:p-12 flex flex-col justify-between relative overflow-hidden">
+      <!-- Restrained geometric security pattern -->
+      <svg class="absolute inset-0 w-full h-full opacity-10 pointer-events-none" aria-hidden="true">
+        <defs>
+          <pattern id="ensp-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+            <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#FFFFFF" stroke-width="0.75"></path>
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill="url(#ensp-grid)"></rect>
+      </svg>
+
+      <div class="relative z-10 flex items-center gap-3.5">
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrCmpxUT0DOV-Dsb5sB8aXvKqFSHqYESpaCM_-doeeA6pgNZ7ORVt1LYrCq3ifxdUwBObV1zCK6Y_Y01jtGVjmBNjmU3WQrJR9sZ8_2mefa_Xc_0K6ncHROuIADInbAfKSBG6-YaVFKS_xERDsL6Msx5Vy5w28laOatzozkXS53Y72a1o44LzyIcQ9JTbzlTW1WxoErpXPjYsK2AYQYitqCA6Ohd7h09fMIl2dFo_hkrjc5wpmUR0za1BBxD" alt="Logo ENSP Maroua" class="w-12 h-12 rounded-sm bg-surface p-1 object-contain shrink-0">
+        <div>
+          <div class="font-headline text-headline-sm text-on-primary">École Nationale Supérieure Polytechnique de Maroua</div>
+        </div>
+      </div>
+
+      <div class="relative z-10 my-8 lg:my-0 flex flex-col gap-3 max-w-md">
+        <div class="w-10 h-1 bg-accent rounded-xs" aria-hidden="true"></div>
+        <h2 class="font-headline text-headline-lg text-on-primary">Registre officiel des diplômes</h2>
+        <p class="text-body-md text-nav-muted">
+          Portail réservé aux personnels habilités pour l&#39;émission, la signature cryptographique et la gestion du cycle de vie des titres délivrés.
+        </p>
+      </div>
+
+      <div class="relative z-10 hidden lg:flex items-center gap-2 text-body-sm text-nav-muted">
+        <svg class="w-4 h-4 shrink-0 text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+        <span>Journalisation des accès et des signatures active</span>
+      </div>
+    </aside>
+
+    <!-- Right Sign-In Form -->
+    <main class="lg:col-span-7 bg-surface flex items-center justify-center p-6 sm:p-10 lg:p-16">
+      <div class="w-full max-w-md flex flex-col gap-6">
+        <header>
+          <h1 class="font-headline text-display-lg-mobile md:text-headline-lg text-on-surface">Administration des diplômes</h1>
+          <p class="text-body-md text-muted mt-1.5">Accédez au registre sécurisé de l&#39;ENSP Maroua.</p>
+        </header>
+
+        <!-- Inline error alert state -->
+        <div role="alert" class="bg-error-container border border-error/30 rounded-md p-3.5 flex items-start gap-2.5 text-on-error-container">
+          <svg class="w-5 h-5 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="12" x2="12" y1="8" y2="12"></line><line x1="12" x2="12.01" y1="16" y2="16"></line></svg>
+          <span class="font-label text-label-md">Identifiants incorrects ou compte verrouillé.</span>
+        </div>
+
+        <form action="../dashboard/TableauDeBord.html" class="flex flex-col gap-4">
+          <div class="flex flex-col gap-1.5">
+            <label for="login-username" class="font-label text-label-md text-on-surface">Nom d&#39;utilisateur</label>
+            <input id="login-username" type="text" autocomplete="username" value="hamadou.bello" class="min-h-[48px] px-3.5 py-2.5 rounded-md bg-surface border border-outline-strong text-body-md text-on-surface focus:border-secondary focus:ring-2 focus:ring-secondary/20 focus:outline-none">
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <label for="login-password" class="font-label text-label-md text-on-surface">Mot de passe</label>
+            <input id="login-password" type="password" autocomplete="current-password" value="••••••••••••" class="min-h-[48px] px-3.5 py-2.5 rounded-md bg-surface border border-outline-strong text-body-md text-on-surface focus:border-secondary focus:ring-2 focus:ring-secondary/20 focus:outline-none">
+            <label class="inline-flex items-center gap-2 mt-1 text-body-sm text-on-surface cursor-pointer">
+              <input id="toggle-pwd" type="checkbox" class="w-4 h-4 rounded-xs border-outline-strong text-primary focus:ring-secondary">
+              <span>Afficher le mot de passe</span>
+            </label>
+          </div>
+
+          <div class="flex flex-col gap-3 pt-2">
+            <button type="submit" class="w-full inline-flex items-center justify-center min-h-[48px] px-4 py-2.5 rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-2 transition-colors duration-state-change">
+              Se connecter
+            </button>
+
+            <!-- Loading button state reference -->
+            <button type="button" disabled class="w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-2.5 rounded-md bg-secondary text-on-secondary font-label text-label-lg cursor-wait">
+              <svg class="w-4 h-4 animate-spin shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"></path></svg>
+              <span>Connexion…</span>
+            </button>
+          </div>
+        </form>
+
+        <p class="text-body-sm text-muted border-t border-outline pt-4">
+          L&#39;accès est réservé aux comptes autorisés.
+        </p>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    (function() {
+      const toggle = document.getElementById('toggle-pwd');
+      const pwd = document.getElementById('login-password');
+      if (toggle && pwd) {
+        toggle.addEventListener('change', () => {
+          pwd.type = toggle.checked ? 'text' : 'password';
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>

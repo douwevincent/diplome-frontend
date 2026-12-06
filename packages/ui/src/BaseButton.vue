@@ -21,19 +21,28 @@ withDefaults(
 
 <style scoped>
 .base-button {
-  border: 0;
-  border-radius: 0.65rem;
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: 10px;
   cursor: pointer;
+  display: inline-flex;
   font: inherit;
-  font-weight: 700;
-  padding: 0.7rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  gap: 0.5rem;
+  justify-content: center;
+  min-block-size: 44px;
+  padding: 0.65rem 1rem;
+  text-align: center;
   transition:
-    transform 120ms ease,
-    opacity 120ms ease;
+    background-color 120ms ease-out,
+    border-color 120ms ease-out,
+    color 120ms ease-out,
+    opacity 120ms ease-out;
 }
 
 .base-button:hover:not(:disabled) {
-  transform: translateY(-1px);
+  background: var(--color-secondary);
 }
 
 .base-button:disabled {
@@ -47,17 +56,32 @@ withDefaults(
 }
 
 .base-button--secondary {
-  background: #e7eef6;
-  color: #173f6b;
+  background: var(--color-surface, #fff);
+  border-color: var(--color-outline-strong, #b8c8dc);
+  color: var(--color-text, #142433);
+}
+
+.base-button--secondary:hover:not(:disabled) {
+  background: var(--color-surface-secondary, #eaf0f4);
 }
 
 .base-button--danger {
-  background: #a32832;
+  background: var(--color-error, #b4232d);
   color: white;
 }
 
 .base-button--ghost {
   background: transparent;
-  color: #173f6b;
+  color: var(--color-secondary, #174a78);
+}
+
+.base-button--ghost:hover:not(:disabled) {
+  background: var(--color-surface-secondary, #eaf0f4);
+}
+
+@media (pointer: coarse) {
+  .base-button {
+    min-block-size: 48px;
+  }
 }
 </style>

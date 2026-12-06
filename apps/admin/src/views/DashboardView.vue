@@ -1,25 +1,56 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import type { DiplomeStats } from '@diplome/api-client';
-import { BaseButton } from '@diplome/ui';
+import type { DiplomeListItem, DiplomeStats } from '@diplome/api-client';
+import {
+  AppIcon,
+  BaseButton,
+  StatusBadge,
+  formatDateOnly,
+} from '@diplome/ui';
 import { api } from '../services/api';
 
 const stats = ref<DiplomeStats | null>(null);
+const recent = ref<DiplomeListItem[]>([]);
 const error = ref('');
 const message = ref('');
 const loading = ref(false);
 
 const cards = computed(() => [
-  { label: 'Diplômes actifs', value: stats.value?.valid ?? 0, tone: 'blue' },
-  { label: 'En attente de signature', value: stats.value?.unsigned ?? 0, tone: 'amber' },
-  { label: 'Révoqués', value: stats.value?.revoked ?? 0, tone: 'red' },
-  { label: 'QR générés', value: stats.value?.generated ?? 0, tone: 'green' },
+  {
+    label: 'Diplômes actifs',
+    value: stats.value?.valid ?? 0,
+    tone: 'blue',
+    detail: 'Titres valides inscrits au registre',
+  },
+  {
+    label: 'En attente de signature',
+    value: stats.value?.unsigned ?? 0,
+    tone: 'amber',
+    detail: 'Brouillons prêts à être signés',
+  },
+  {
+    label: 'Révoqués',
+    value: stats.value?.revoked ?? 0,
+    tone: 'red',
+    detail: 'Titres invalidés avec motif tracé',
+  },
+  {
+    label: 'QR générés',
+    value: stats.value?.generated ?? 0,
+    tone: 'green',
+    detail: 'Codes JWS disponibles pour impression',
+  },
 ]);
 
 async function load(): Promise<void> {
   error.value = '';
   try {
-    stats.value = await api.getStats();
+    const [nextStats, diplomas] = await Promise.all([
+      api.getStats(),
+      api.listDiplomas({ page: 0, size: 3, sort: 'id,desc' }),
+    ]);
+    stats.value = nextStats;
+    recent.value = diplomas.content;
   } catch (caught) {
     error.value = caught instanceof Error ? caught.message : 'Chargement impossible';
   }
@@ -44,104 +75,217 @@ onMounted(load);
 </script>
 
 <template>
-  <section>
+  <section class="dashboard-page">
     <div class="page-header">
       <div>
         <h1>Tableau de bord</h1>
-        <p class="muted">Vue synthétique du registre local des diplômes.</p>
+        <p>Vue synthétique du registre local des diplômes.</p>
       </div>
       <div class="actions">
-        <BaseButton variant="secondary" :disabled="loading" @click="load">Actualiser</BaseButton>
-        <BaseButton :disabled="loading" @click="signPending">Signer les brouillons</BaseButton>
+        <BaseButton variant="secondary" :disabled="loading" @click="load">
+          <AppIcon name="refresh" :size="17" />
+          Actualiser
+        </BaseButton>
+        <BaseButton :disabled="loading" @click="signPending">
+          <AppIcon name="signature" :size="17" />
+          {{ loading ? 'Signature…' : 'Signer les brouillons' }}
+        </BaseButton>
       </div>
     </div>
 
-    <p v-if="error" class="error">{{ error }}</p>
-    <p v-if="message" class="success">{{ message }}</p>
+    <p v-if="error" class="error" role="alert">
+      <AppIcon name="alert" :size="18" />
+      <span>{{ error }}</span>
+    </p>
+    <p v-if="message" class="success" role="status">
+      <AppIcon name="check" :size="18" />
+      <span>{{ message }}</span>
+    </p>
 
-    <div class="stats-grid">
+    <div class="stats-grid" aria-label="Indicateurs du registre">
       <article v-for="card in cards" :key="card.label" class="stat-card" :data-tone="card.tone">
-        <strong>{{ card.value }}</strong>
-        <span>{{ card.label }}</span>
+        <div class="stat-card__heading">
+          <span>{{ card.label }}</span>
+          <span class="stat-card__dot" aria-hidden="true" />
+        </div>
+        <strong>{{ card.value.toLocaleString('fr-FR') }}</strong>
+        <p>{{ card.detail }}</p>
       </article>
     </div>
 
-    <div class="panel quick-actions">
-      <h2>Actions fréquentes</h2>
-      <div class="actions">
-        <RouterLink class="link-card" to="/diplomes/nouveau">
-          <strong>Créer un diplôme</strong>
-          <span>Saisir les données et préparer la signature.</span>
-        </RouterLink>
-        <RouterLink class="link-card" to="/diplomes">
-          <strong>Gérer les QR codes</strong>
-          <span>Rechercher, signer, télécharger ou révoquer.</span>
-        </RouterLink>
-        <RouterLink class="link-card" to="/registre">
-          <strong>Exporter le registre</strong>
-          <span>Produire un instantané signé pour les vérificateurs.</span>
-        </RouterLink>
+    <div class="dashboard-grid">
+      <div class="dashboard-main">
+        <section aria-labelledby="quick-actions-title">
+          <h2 id="quick-actions-title" class="section-title">Actions fréquentes</h2>
+          <div class="quick-grid">
+            <RouterLink class="quick-card" to="/diplomes/nouveau">
+              <div>
+                <h3>Créer un diplôme</h3>
+                <p>Saisir les données et préparer la signature.</p>
+              </div>
+              <span class="quick-card__link">
+                Ouvrir le formulaire
+                <AppIcon name="arrow-right" :size="15" />
+              </span>
+            </RouterLink>
+            <RouterLink class="quick-card" to="/diplomes">
+              <div>
+                <h3>Gérer les QR codes</h3>
+                <p>Rechercher, signer, télécharger ou révoquer.</p>
+              </div>
+              <span class="quick-card__link">
+                Consulter la liste
+                <AppIcon name="arrow-right" :size="15" />
+              </span>
+            </RouterLink>
+            <RouterLink class="quick-card" to="/registre">
+              <div>
+                <h3>Exporter le registre</h3>
+                <p>Produire un instantané signé pour les vérificateurs.</p>
+              </div>
+              <span class="quick-card__link">
+                Accéder aux exports
+                <AppIcon name="arrow-right" :size="15" />
+              </span>
+            </RouterLink>
+          </div>
+        </section>
+
+        <section class="panel recent-panel" aria-labelledby="recent-title">
+          <div class="panel-heading">
+            <h2 id="recent-title">Diplômes récents</h2>
+            <RouterLink class="text-action" to="/diplomes">Tout afficher</RouterLink>
+          </div>
+          <div
+            class="table-region"
+            role="region"
+            aria-labelledby="recent-title"
+            tabindex="0"
+          >
+            <table class="data-table">
+              <caption>Diplômes récents enregistrés dans le registre</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Numéro</th>
+                  <th scope="col">Titulaire</th>
+                  <th scope="col">Formation</th>
+                  <th scope="col">Statut</th>
+                  <th scope="col">Signature</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="item in recent" :key="item.id">
+                  <th scope="row" data-label="Numéro">
+                    <RouterLink :to="`/diplomes/${item.id}`" class="table-link">
+                      {{ item.numero }}
+                    </RouterLink>
+                  </th>
+                  <td data-label="Titulaire">{{ item.nom }}</td>
+                  <td data-label="Formation">
+                    {{ item.typeDescription }}
+                    <small>{{ item.session }}</small>
+                  </td>
+                  <td data-label="Statut">
+                    <StatusBadge :status="item.status" />
+                  </td>
+                  <td data-label="Signature">
+                    <span :class="['signature-state', item.signed ? 'is-signed' : 'is-pending']">
+                      {{ item.signed ? 'Signé' : 'En attente' }}
+                    </span>
+                    <small v-if="item.signedAt">{{ formatDateOnly(item.signedAt) }}</small>
+                  </td>
+                </tr>
+                <tr v-if="!recent.length">
+                  <td colspan="5" class="empty">Aucun diplôme récent.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
       </div>
+
+      <aside class="dashboard-aside" aria-labelledby="registry-title">
+        <article class="panel">
+          <div class="panel-heading">
+            <h2 id="registry-title">État du registre</h2>
+          </div>
+          <dl class="summary-list">
+            <div>
+              <dt>Documents</dt>
+              <dd>{{ (stats?.total ?? 0).toLocaleString('fr-FR') }}</dd>
+            </div>
+            <div>
+              <dt>Signés</dt>
+              <dd>{{ (stats?.signed ?? 0).toLocaleString('fr-FR') }}</dd>
+            </div>
+            <div>
+              <dt>Remplacés</dt>
+              <dd>{{ (stats?.replaced ?? 0).toLocaleString('fr-FR') }}</dd>
+            </div>
+          </dl>
+          <p class="server-note">
+            <AppIcon name="shield" :size="17" />
+            <span>Les modificatifs sont journalisés et protégés par la signature du registre.</span>
+          </p>
+          <RouterLink class="registry-link" to="/registre">Voir le registre</RouterLink>
+        </article>
+      </aside>
     </div>
   </section>
 </template>
 
 <style scoped>
-.stats-grid {
+.dashboard-page {
   display: grid;
-  gap: 1rem;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  margin-bottom: 1.2rem;
+  gap: 1.5rem;
 }
 
-.stat-card {
-  background: white;
-  border-left: 5px solid #2f67a0;
-  border-radius: 0.9rem;
-  display: grid;
-  gap: 0.4rem;
-  padding: 1.2rem;
+.section-title {
+  font-size: 1.125rem;
+  margin-block: 0 0.75rem;
 }
 
-.stat-card strong {
-  font-size: 2rem;
+.recent-panel {
+  padding: 0;
 }
 
-.stat-card[data-tone='amber'] {
-  border-color: #d99719;
+.recent-panel .panel-heading {
+  margin: 0;
+  padding: 1rem 1.25rem;
 }
 
-.stat-card[data-tone='red'] {
-  border-color: #a32832;
+.recent-panel .table-region {
+  border: 0;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
 }
 
-.stat-card[data-tone='green'] {
-  border-color: #288355;
+.signature-state {
+  font-size: 0.8125rem;
+  font-weight: 600;
 }
 
-.quick-actions h2 {
-  margin-top: 0;
+.signature-state.is-signed {
+  color: var(--color-success);
 }
 
-.link-card {
-  background: #f4f7fa;
-  border: 1px solid #dbe3ec;
-  border-radius: 0.8rem;
-  display: grid;
-  flex: 1 1 220px;
-  gap: 0.35rem;
-  padding: 1rem;
+.signature-state.is-pending {
+  color: #8a5b0b;
+}
+
+.registry-link {
+  align-items: center;
+  border: 1px solid var(--color-outline-strong);
+  border-radius: var(--radius-md);
+  display: flex;
+  font-size: 0.875rem;
+  font-weight: 600;
+  justify-content: center;
+  margin-block-start: 1rem;
+  min-block-size: 44px;
   text-decoration: none;
 }
 
-.link-card span {
-  color: #667487;
-  font-size: 0.86rem;
-}
-
-@media (max-width: 1100px) {
-  .stats-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.registry-link:hover {
+  background: var(--color-surface-secondary);
 }
 </style>

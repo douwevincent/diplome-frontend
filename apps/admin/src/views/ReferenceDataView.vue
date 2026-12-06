@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue';
 import type { Etudiant, PageResponse, ReferenceResource } from '@diplome/api-client';
-import { BaseButton } from '@diplome/ui';
+import { AppIcon, BaseButton, formatDateOnly } from '@diplome/ui';
 import { api } from '../services/api';
 
 type ReferenceKind = 'departements' | 'specialites' | 'types-diplomes' | 'parcours';
@@ -73,34 +73,75 @@ onMounted(load);
 </script>
 
 <template>
-  <section>
+  <section class="references-page">
     <div class="page-header">
       <div>
         <h1>Référentiels et étudiants</h1>
-        <p class="muted">Les suppressions sont logiques et refusées si la ressource est utilisée.</p>
+        <p>Les suppressions sont logiques et refusées si la ressource est utilisée.</p>
       </div>
-      <BaseButton variant="secondary" @click="load">Actualiser</BaseButton>
+      <BaseButton variant="secondary" @click="load">
+        <AppIcon name="refresh" :size="17" />
+        Actualiser
+      </BaseButton>
     </div>
 
-    <p v-if="error" class="error">{{ error }}</p>
-    <p v-if="message" class="success">{{ message }}</p>
+    <p v-if="error" class="error" role="alert">
+      <AppIcon name="alert" :size="18" />
+      <span>{{ error }}</span>
+    </p>
+    <p v-if="message" class="success" role="status">
+      <AppIcon name="check" :size="18" />
+      <span>{{ message }}</span>
+    </p>
 
-    <form class="panel toolbar" @submit.prevent="load">
-      <input v-model="query" placeholder="Matricule ou nom de l’étudiant" />
-      <label class="checkbox">
-        <input v-model="includeDeleted" type="checkbox" @change="load" />
-        Inclure les éléments supprimés
-      </label>
-      <BaseButton type="submit">Rechercher</BaseButton>
-    </form>
+    <search aria-label="Rechercher dans les référentiels et les étudiants">
+      <form class="panel search-panel search-panel--compact" @submit.prevent="load">
+        <label class="field" for="student-query">
+          <span>Rechercher un étudiant</span>
+          <input
+            id="student-query"
+            v-model="query"
+            name="q"
+            type="search"
+            placeholder="Matricule ou nom de l’étudiant"
+            autocomplete="off"
+            spellcheck="false"
+          />
+        </label>
+        <label class="checkbox-field" for="include-deleted-references">
+          <input
+            id="include-deleted-references"
+            v-model="includeDeleted"
+            name="includeDeleted"
+            type="checkbox"
+          />
+          <span>Inclure les éléments supprimés</span>
+        </label>
+        <BaseButton type="submit">
+          <AppIcon name="search" :size="17" />
+          Rechercher
+        </BaseButton>
+      </form>
+    </search>
 
-    <div class="reference-grid">
-      <article v-for="section in sections" :key="section.kind" class="panel">
-        <h2>{{ section.title }}</h2>
-        <ul>
+    <div class="reference-grid" aria-label="Panneaux de référentiels">
+      <article v-for="section in sections" :key="section.kind" class="panel reference-card">
+        <div class="panel-heading">
+          <h2>{{ section.title }}</h2>
+          <span class="reference-count">{{ references[section.kind].length }}</span>
+        </div>
+        <ul class="reference-list">
           <li v-for="item in references[section.kind]" :key="item.id">
-            <span :class="{ deleted: item.deleted }">{{ item.label }}</span>
-            <button v-if="!item.deleted" @click="deleteReference(section.kind, item)">
+            <span :class="{ 'is-deleted': item.deleted }">
+              {{ item.label }}
+              <small v-if="item.deleted">Supprimé</small>
+            </span>
+            <button
+              v-if="!item.deleted"
+              type="button"
+              class="text-action text-action--danger"
+              @click="deleteReference(section.kind, item)"
+            >
               Supprimer
             </button>
           </li>
@@ -109,74 +150,134 @@ onMounted(load);
       </article>
     </div>
 
-    <article class="panel students">
-      <h2>Étudiants</h2>
-      <table>
-        <thead><tr><th>Matricule</th><th>Nom</th><th>Naissance</th><th /></tr></thead>
-        <tbody>
-          <tr v-for="student in students?.content ?? []" :key="student.id">
-            <td>{{ student.matricule }}</td>
-            <td :class="{ deleted: student.deleted }">{{ student.nom }}</td>
-            <td>{{ student.dateDeNaissance }} · {{ student.lieuDeNaissance }}</td>
-            <td>
-              <button v-if="!student.deleted" class="danger" @click="deleteStudent(student)">
-                Supprimer
-              </button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+    <article class="panel students-panel" aria-labelledby="students-title">
+      <div class="panel-heading">
+        <h2 id="students-title">Étudiants</h2>
+        <span class="muted">
+          {{ students?.totalElements ?? 0 }} étudiant(s)
+        </span>
+      </div>
+      <div class="table-region" role="region" aria-labelledby="students-title" tabindex="0">
+        <table class="data-table">
+          <caption>Liste des étudiants enregistrés</caption>
+          <thead>
+            <tr>
+              <th scope="col">Matricule</th>
+              <th scope="col">Nom</th>
+              <th scope="col">Naissance</th>
+              <th scope="col"><span class="visually-hidden">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="student in students?.content ?? []" :key="student.id">
+              <th scope="row" data-label="Matricule" class="mono">{{ student.matricule }}</th>
+              <td data-label="Nom" :class="{ 'is-deleted': student.deleted }">
+                {{ student.nom }}
+                <small v-if="student.deleted">Supprimé</small>
+              </td>
+              <td data-label="Naissance">
+                {{ formatDateOnly(student.dateDeNaissance) }} · {{ student.lieuDeNaissance }}
+              </td>
+              <td data-label="Actions">
+                <button
+                  v-if="!student.deleted"
+                  type="button"
+                  class="row-action row-action--danger"
+                  @click="deleteStudent(student)"
+                >
+                  Supprimer
+                </button>
+              </td>
+            </tr>
+            <tr v-if="!students?.content.length">
+              <td colspan="4" class="empty">Aucun étudiant trouvé.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </article>
   </section>
 </template>
 
 <style scoped>
-.checkbox {
-  align-items: center;
-  display: flex;
-  font-size: 0.85rem;
-  gap: 0.4rem;
+.references-page {
+  display: grid;
+  gap: 1.5rem;
 }
 
 .reference-grid {
   display: grid;
-  gap: 1rem;
+  gap: 1.5rem;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  margin-bottom: 1rem;
 }
 
-.reference-grid h2,
-.students h2 {
-  margin-top: 0;
+.reference-card .panel-heading h2 {
+  font-size: 1.125rem;
 }
 
-ul {
+.reference-count {
+  align-items: center;
+  background: var(--color-surface-secondary);
+  border-radius: var(--radius-sm);
+  color: var(--color-muted);
+  display: inline-flex;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  justify-content: center;
+  min-block-size: 24px;
+  min-inline-size: 28px;
+}
+
+.reference-list {
   display: grid;
-  gap: 0.4rem;
+  gap: 0;
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
-li {
+.reference-list li {
   align-items: center;
-  border-bottom: 1px solid #e6ebf1;
+  border-block-end: 1px solid var(--color-outline);
   display: flex;
-  gap: 0.5rem;
+  gap: 1rem;
   justify-content: space-between;
-  padding: 0.5rem 0;
+  min-block-size: 48px;
 }
 
-button {
-  background: none;
-  border: 0;
-  color: #a32832;
-  cursor: pointer;
+.reference-list li:last-child {
+  border-block-end: 0;
 }
 
-.deleted {
-  opacity: 0.55;
+.reference-list span {
+  min-inline-size: 0;
+}
+
+.reference-list small,
+.is-deleted small {
+  color: var(--color-error);
+  display: block;
+  font-size: 0.7rem;
+}
+
+.is-deleted {
+  color: var(--color-muted);
   text-decoration: line-through;
+}
+
+.students-panel {
+  overflow: hidden;
+  padding: 0;
+}
+
+.students-panel .panel-heading {
+  margin: 0;
+  padding: 1rem 1.25rem;
+}
+
+.students-panel .table-region {
+  border: 0;
+  border-radius: 0;
 }
 
 @media (max-width: 900px) {

@@ -7,7 +7,12 @@ import type {
   PageResponse,
 } from '@diplome/api-client';
 import { saveDownload } from '@diplome/api-client';
-import { BaseButton, StatusBadge, formatDateOnly } from '@diplome/ui';
+import {
+  AppIcon,
+  BaseButton,
+  StatusBadge,
+  formatDateOnly,
+} from '@diplome/ui';
 import { api } from '../services/api';
 
 const filters = reactive({
@@ -81,90 +86,156 @@ onMounted(() => load());
 </script>
 
 <template>
-  <section>
+  <section class="diplomas-page">
     <div class="page-header">
       <div>
         <h1>Diplômes</h1>
-        <p class="muted">Recherche, signature, QR et cycle de vie des diplômes.</p>
+        <p>Recherche, signature, QR et cycle de vie des diplômes.</p>
       </div>
       <div class="actions">
-        <RouterLink class="create-link" to="/diplomes/nouveau">Nouveau diplôme</RouterLink>
-        <BaseButton variant="secondary" @click="fileInput?.click()">Importer CSV</BaseButton>
-        <BaseButton @click="downloadArchive">Télécharger les QR</BaseButton>
-        <input ref="fileInput" class="hidden" type="file" accept=".csv,text/csv" @change="importCsv" />
+        <BaseButton variant="secondary" @click="fileInput?.click()">
+          <AppIcon name="upload" :size="17" />
+          Importer CSV
+        </BaseButton>
+        <BaseButton variant="secondary" @click="downloadArchive">
+          <AppIcon name="download" :size="17" />
+          Télécharger les QR
+        </BaseButton>
+        <RouterLink class="primary-link" to="/diplomes/nouveau">
+          <AppIcon name="plus" :size="17" />
+          Nouveau diplôme
+        </RouterLink>
+        <input
+          ref="fileInput"
+          class="visually-hidden"
+          type="file"
+          accept=".csv,text/csv"
+          aria-label="Sélectionner un fichier CSV à importer"
+          @change="importCsv"
+        />
       </div>
     </div>
 
-    <div class="panel">
-      <form class="toolbar" @submit.prevent="load(0)">
-        <input v-model="filters.q" placeholder="Numéro, matricule, nom…" />
-        <select v-model="filters.status">
-          <option value="">Tous les statuts</option>
-          <option value="VALID">Valides</option>
-          <option value="REVOKED">Révoqués</option>
-          <option value="REPLACED">Remplacés</option>
-        </select>
-        <select v-model="filters.signed">
-          <option value="">Signature indifférente</option>
-          <option value="true">Signés</option>
-          <option value="false">Non signés</option>
-        </select>
-        <label class="checkbox">
-          <input v-model="filters.includeDeleted" type="checkbox" />
-          Inclure les supprimés
-        </label>
-        <BaseButton type="submit" :disabled="loading">Rechercher</BaseButton>
-      </form>
-
-      <p v-if="error" class="error">{{ error }}</p>
-      <div v-if="importResult" class="success">
+    <p v-if="error" class="error" role="alert">
+      <AppIcon name="alert" :size="18" />
+      <span>{{ error }}</span>
+    </p>
+    <p v-if="importResult" class="success" role="status">
+      <AppIcon name="check" :size="18" />
+      <span>
         {{ importResult.imported }} importé(s), {{ importResult.skipped }} ignoré(s).
-        <span v-if="importResult.errors.length">
+        <template v-if="importResult.errors.length">
           Dernière erreur ligne {{ importResult.errors[0]?.row }} :
           {{ importResult.errors[0]?.message }}
-        </span>
-      </div>
+        </template>
+      </span>
+    </p>
 
-      <div class="table-wrap">
-        <table>
+    <search aria-label="Rechercher un diplôme">
+      <form id="diploma-search" class="panel search-panel" @submit.prevent="load(0)">
+        <label class="field" for="diploma-query">
+          <span>Rechercher un diplôme</span>
+          <input
+            id="diploma-query"
+            v-model="filters.q"
+            name="q"
+            type="search"
+            placeholder="Numéro, matricule ou nom"
+            autocomplete="off"
+            spellcheck="false"
+          />
+        </label>
+        <label class="field" for="diploma-status">
+          <span>Statut</span>
+          <select id="diploma-status" v-model="filters.status" name="status">
+            <option value="">Tous les statuts</option>
+            <option value="VALID">Valides</option>
+            <option value="REVOKED">Révoqués</option>
+            <option value="REPLACED">Remplacés</option>
+          </select>
+        </label>
+        <label class="field" for="diploma-signature">
+          <span>Signature</span>
+          <select id="diploma-signature" v-model="filters.signed" name="signed">
+            <option value="">Signature indifférente</option>
+            <option value="true">Signés</option>
+            <option value="false">Non signés</option>
+          </select>
+        </label>
+        <div class="search-actions">
+          <BaseButton type="submit" :disabled="loading">
+            <AppIcon name="search" :size="17" />
+            {{ loading ? 'Recherche…' : 'Rechercher' }}
+          </BaseButton>
+          <label class="checkbox-field" for="include-deleted">
+            <input
+              id="include-deleted"
+              v-model="filters.includeDeleted"
+              name="includeDeleted"
+              type="checkbox"
+            />
+            <span>Inclure les supprimés</span>
+          </label>
+        </div>
+      </form>
+    </search>
+
+    <div class="panel registry-panel">
+      <div
+        class="table-region"
+        role="region"
+        aria-labelledby="diploma-table-title"
+        tabindex="0"
+      >
+        <table class="data-table">
+          <caption id="diploma-table-title">Liste des diplômes</caption>
           <thead>
             <tr>
-              <th>Numéro</th>
-              <th>Titulaire</th>
-              <th>Formation</th>
-              <th>Statut</th>
-              <th>Signature</th>
-              <th />
+              <th scope="col">Numéro</th>
+              <th scope="col">Titulaire</th>
+              <th scope="col">Formation</th>
+              <th scope="col">Statut</th>
+              <th scope="col">Signature</th>
+              <th scope="col"><span class="visually-hidden">Actions</span></th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="item in page?.content ?? []" :key="item.id">
-              <td>
-                <RouterLink :to="`/diplomes/${item.id}`" class="number-link">
+              <th scope="row" data-label="Numéro">
+                <RouterLink :to="`/diplomes/${item.id}`" class="table-link">
                   {{ item.numero }}
                 </RouterLink>
-                <small>{{ item.documentId }}</small>
-              </td>
-              <td>
+                <small class="mono">{{ item.documentId }}</small>
+              </th>
+              <td data-label="Titulaire">
                 <strong>{{ item.nom }}</strong>
-                <small>{{ item.matricule }}</small>
+                <small class="mono">{{ item.matricule }}</small>
               </td>
-              <td>
+              <td data-label="Formation">
                 {{ item.typeDescription }}
                 <small>{{ item.session }} · {{ formatDateOnly(item.anneeDelivrance) }}</small>
               </td>
-              <td><StatusBadge :status="item.status ?? 'VALID'" /></td>
-              <td>
-                <span :class="item.signed ? 'ok' : 'pending'">
+              <td data-label="Statut"><StatusBadge :status="item.status" /></td>
+              <td data-label="Signature">
+                <span :class="['signature-state', item.signed ? 'is-signed' : 'is-pending']">
                   {{ item.signed ? 'Signé' : 'En attente' }}
                 </span>
                 <small v-if="item.signedAt">{{ formatDateOnly(item.signedAt) }}</small>
               </td>
-              <td class="row-actions">
-                <RouterLink :to="`/diplomes/${item.id}`">Ouvrir</RouterLink>
-                <button v-if="!item.signed && !item.deleted" @click="removeDiploma(item)">
-                  Supprimer
-                </button>
+              <td data-label="Actions">
+                <div class="row-actions">
+                  <RouterLink class="row-action" :to="`/diplomes/${item.id}`">
+                    Ouvrir
+                  </RouterLink>
+                  <button
+                    v-if="!item.signed && !item.deleted"
+                    type="button"
+                    class="row-action row-action--danger"
+                    @click="removeDiploma(item)"
+                  >
+                    Supprimer
+                  </button>
+                </div>
               </td>
             </tr>
             <tr v-if="!loading && !page?.content.length">
@@ -175,91 +246,84 @@ onMounted(() => load());
       </div>
 
       <div v-if="page" class="pager">
-        <BaseButton
-          variant="secondary"
-          :disabled="page.first || loading"
-          @click="load(page.page - 1)"
-        >
-          Précédent
-        </BaseButton>
-        <span>Page {{ page.page + 1 }} / {{ Math.max(page.totalPages, 1) }}</span>
-        <BaseButton
-          variant="secondary"
-          :disabled="page.last || loading"
-          @click="load(page.page + 1)"
-        >
-          Suivant
-        </BaseButton>
+        <span class="pager__summary">
+          {{ page.totalElements.toLocaleString('fr-FR') }} résultat(s) · Page
+          {{ page.page + 1 }} sur {{ Math.max(page.totalPages, 1) }}
+        </span>
+        <div class="actions">
+          <BaseButton
+            variant="secondary"
+            :disabled="page.first || loading"
+            @click="load(page.page - 1)"
+          >
+            Précédent
+          </BaseButton>
+          <BaseButton
+            variant="secondary"
+            :disabled="page.last || loading"
+            @click="load(page.page + 1)"
+          >
+            Suivant
+          </BaseButton>
+        </div>
       </div>
     </div>
   </section>
 </template>
 
 <style scoped>
-.hidden {
-  display: none;
+.diplomas-page {
+  display: grid;
+  gap: 1.5rem;
 }
 
-.create-link {
-  background: #173f6b;
-  border-radius: 0.65rem;
-  color: white;
-  font-weight: 700;
-  padding: 0.7rem 1rem;
-  text-decoration: none;
-}
-
-.checkbox {
+.primary-link {
   align-items: center;
-  display: flex;
-  font-size: 0.85rem;
-  gap: 0.4rem;
-}
-
-.table-wrap {
-  overflow-x: auto;
-}
-
-td small {
-  color: #728093;
-  display: block;
-  font-size: 0.72rem;
-  margin-top: 0.25rem;
-}
-
-.number-link {
-  color: #173f6b;
-  font-weight: 800;
-  text-decoration: none;
-}
-
-.ok {
-  color: #17643a;
-  font-weight: 700;
-}
-
-.pending {
-  color: #9a6100;
-  font-weight: 700;
-}
-
-.row-actions {
-  white-space: nowrap;
-}
-
-.row-actions button {
-  background: none;
-  border: 0;
-  color: #a32832;
-  cursor: pointer;
-  margin-left: 0.7rem;
-}
-
-.pager {
-  align-items: center;
-  display: flex;
-  gap: 1rem;
+  background: var(--color-primary);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-md);
+  color: #fff;
+  display: inline-flex;
+  font-size: 0.875rem;
+  font-weight: 600;
+  gap: 0.5rem;
   justify-content: center;
-  padding-top: 1rem;
+  min-block-size: 44px;
+  padding: 0.65rem 1rem;
+  text-decoration: none;
+}
+
+.primary-link:hover {
+  background: var(--color-secondary);
+}
+
+.search-actions {
+  align-items: flex-start;
+  display: grid;
+  gap: 0.35rem;
+  justify-items: stretch;
+}
+
+.registry-panel {
+  overflow: hidden;
+  padding: 0;
+}
+
+.registry-panel > .table-region {
+  border: 0;
+  border-radius: 0;
+}
+
+.signature-state {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.signature-state.is-signed {
+  color: var(--color-success);
+}
+
+.signature-state.is-pending {
+  color: #8a5b0b;
 }
 </style>
