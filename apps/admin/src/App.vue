@@ -17,19 +17,30 @@ const navigation: Array<{ label: string; to: string; icon: AppIconName }> = [
   { label: 'Nouveau diplôme', to: '/diplomes/nouveau', icon: 'plus' },
   { label: 'Utilisateurs', to: '/utilisateurs', icon: 'users' },
   { label: 'Référentiels', to: '/referentiels', icon: 'book' },
+  { label: 'Étudiants', to: '/etudiants', icon: 'students' },
   { label: 'Registre et clés', to: '/registre', icon: 'key' },
 ];
 
 const isPublic = computed(() => Boolean(route.meta.public));
-const pageTitle = computed(() => {
-  if (route.path === '/') return 'Tableau de bord';
-  if (route.path === '/diplomes') return 'Diplômes';
-  if (route.path === '/diplomes/nouveau') return 'Nouveau diplôme';
-  if (route.path.startsWith('/diplomes/')) return 'Détail du diplôme';
-  if (route.path === '/utilisateurs') return 'Utilisateurs';
-  if (route.path === '/referentiels') return 'Référentiels et étudiants';
-  if (route.path === '/registre') return 'Registre et clés';
-  return 'Administration';
+const breadcrumbItems = computed(() => {
+  if (route.path === '/') return ['Administration', 'Tableau de bord'];
+  if (route.path === '/diplomes') return ['Administration', 'Diplômes'];
+  if (route.path === '/diplomes/nouveau') return ['Administration', 'Nouveau diplôme'];
+  if (route.path.startsWith('/diplomes/')) return ['Administration', 'Diplômes', 'Détail'];
+  if (route.path === '/utilisateurs') return ['Administration', 'Utilisateurs'];
+  if (route.path === '/etudiants') return ['Administration', 'Étudiants'];
+  if (route.path.startsWith('/referentiels')) {
+    const labels: Record<string, string> = {
+      departements: 'Départements',
+      specialites: 'Spécialités',
+      'types-diplomes': 'Types de diplômes',
+      parcours: 'Parcours',
+    };
+    const kind = String(route.params.kind ?? '');
+    return ['Administration', 'Référentiels', labels[kind] ?? 'Départements'];
+  }
+  if (route.path === '/registre') return ['Administration', 'Registre et clés'];
+  return ['Administration'];
 });
 const initials = computed(() => {
   const username = auth.username?.trim();
@@ -169,9 +180,11 @@ onBeforeUnmount(() => {
             <AppIcon name="menu" :size="21" />
           </button>
           <nav aria-label="Fil d’Ariane" class="breadcrumbs">
-            <span>Administration</span>
-            <span aria-hidden="true">/</span>
-            <strong>{{ pageTitle }}</strong>
+            <template v-for="(item, index) in breadcrumbItems" :key="`${item}-${index}`">
+              <span v-if="index > 0" aria-hidden="true">/</span>
+              <strong v-if="index === breadcrumbItems.length - 1">{{ item }}</strong>
+              <span v-else>{{ item }}</span>
+            </template>
           </nav>
         </div>
         <div class="topbar-session">

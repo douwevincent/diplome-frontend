@@ -1,22 +1,18 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue';
-import type {
-  Etudiant,
-  PageResponse,
-  ReferenceKind,
-  ReferenceResource,
-} from '@diplome/api-client';
-import { AppIcon, BaseButton, formatDateOnly } from '@diplome/ui';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
+import type { ReferenceKind, ReferenceResource } from '@diplome/api-client';
+import { AppIcon, BaseButton } from '@diplome/ui';
+import ConfirmDeletionDialog from '../components/ConfirmDeletionDialog.vue';
+import {
+  activeReferenceCount,
+  filterReferenceItems,
+  isReferenceKind,
+  referenceContext,
+  referenceSections,
+  type ReferenceCollection,
+} from '../referenceData';
 import { api } from '../services/api';
-
-interface ReferenceSection {
-  kind: ReferenceKind;
-  title: string;
-  singular: string;
-  article: 'le' | 'la';
-  description: string;
-  labelKey: 'intitule' | 'description';
-}
 
 interface ReferenceEditor {
   kind: ReferenceKind;
@@ -28,19 +24,31 @@ interface ReferenceEditor {
   typeDiplomeId: string;
 }
 
+interface PendingDelete {
+  item: ReferenceResource;
+  kind: ReferenceKind;
+}
+
+const route = useRoute();
 const includeDeleted = ref(false);
 const query = ref('');
+const departementFilter = ref('');
+const typeDiplomeFilter = ref('');
 const error = ref('');
 const message = ref('');
-const showEditor = ref(false);
+const formError = ref('');
+const deleteError = ref('');
+const loading = ref(false);
 const saving = ref(false);
-const references = reactive<Record<ReferenceKind, ReferenceResource[]>>({
+const deleting = ref(false);
+const showEditor = ref(false);
+const pendingDelete = ref<PendingDelete | null>(null);
+const references = reactive<ReferenceCollection>({
   departements: [],
   specialites: [],
   'types-diplomes': [],
   parcours: [],
 });
-const students = ref<PageResponse<Etudiant> | null>(null);
 const editor = reactive<ReferenceEditor>({
   kind: 'departements',
   id: null,
@@ -51,45 +59,21 @@ const editor = reactive<ReferenceEditor>({
   typeDiplomeId: '',
 });
 
-const sections: ReferenceSection[] = [
-  {
-    kind: 'departements',
-    title: 'Départements',
-    singular: 'département',
-    article: 'le',
-    description: 'Unités académiques auxquelles sont rattachés les parcours.',
-    labelKey: 'intitule',
-  },
-  {
-    kind: 'specialites',
-    title: 'Spécialités',
-    singular: 'spécialité',
-    article: 'la',
-    description: 'Filières proposées par l’établissement, rattachées à un département.',
-    labelKey: 'intitule',
-  },
-  {
-    kind: 'types-diplomes',
-    title: 'Types de diplômes',
-    singular: 'type de diplôme',
-    article: 'le',
-    description: 'Catégories de diplômes pouvant être délivrés.',
-    labelKey: 'description',
-  },
-  {
-    kind: 'parcours',
-    title: 'Parcours',
-    singular: 'parcours',
-    article: 'le',
-    description: 'Association entre une spécialité et un type de diplôme.',
-    labelKey: 'intitule',
-  },
-];
-
+const activeKind = computed<ReferenceKind>(() =>
+  isReferenceKind(route.params.kind) ? route.params.kind : 'departements',
+);
 const activeSection = computed(
   () =>
-    sections.find((section) => section.kind === editor.kind) ??
-    sections[0]!,
+    referenceSections.find((section) => section.kind === activeKind.value) ??
+    referenceSections[0]!,
+);
+const filteredItems = computed(() =>
+  filterReferenceItems(activeKind.value, references[activeKind.value], references, {
+    departementId: departementFilter.value,
+    includeDeleted: includeDeleted.value,
+    query: query.value,
+    typeDiplomeId: typeDiplomeFilter.value,
+  }),
 );
 const editorTitle = computed(() =>
   editor.id === null
@@ -99,9 +83,8 @@ const editorTitle = computed(() =>
     : `Modifier ${activeSection.value.article} ${activeSection.value.singular}`,
 );
 const editorLabel = computed(() =>
-  activeSection.value.labelKey === 'description' ? 'Description' : 'Intitulé',
+  activeSection.value.labelKey === 'description' ? 'Libellé officiel' : 'Intitulé',
 );
-
 const availableDepartements = computed(() =>
   references.departements.filter(
     (item) => !item.deleted || String(item.id) === editor.departementId,
@@ -117,6 +100,16 @@ const availableTypes = computed(() =>
     (item) => !item.deleted || String(item.id) === editor.typeDiplomeId,
   ),
 );
+const deleteTitle = computed(() =>
+  pendingDelete.value
+    ? `Supprimer « ${pendingDelete.value.item.label} »`
+    : 'Supprimer le référentiel',
+);
+const deleteDescription = computed(() =>
+  pendingDelete.value
+    ? `Cette action archive « ${pendingDelete.value.item.label} » et le rendra invisible dans les listes courantes.`
+    : 'Cette action archive le référentiel sélectionné.',
+);
 
 function blankEditor(kind: ReferenceKind): ReferenceEditor {
   return {
@@ -130,15 +123,27 @@ function blankEditor(kind: ReferenceKind): ReferenceEditor {
   };
 }
 
-function openCreate(kind: ReferenceKind): void {
-  Object.assign(editor, blankEditor(kind));
+function resetFilters(): void {
+  query.value = '';
+  departementFilter.value = '';
+  typeDiplomeFilter.value = '';
+}
+
+function closeEditor(): void {
+  showEditor.value = false;
+  formError.value = '';
+}
+
+function openCreate(): void {
+  Object.assign(editor, blankEditor(activeKind.value));
   showEditor.value = true;
+  formError.value = '';
   error.value = '';
 }
 
-function openEdit(kind: ReferenceKind, item: ReferenceResource): void {
+function openEdit(item: ReferenceResource): void {
   Object.assign(editor, {
-    kind,
+    kind: activeKind.value,
     id: item.id,
     code: item.code ?? '',
     label: item.label,
@@ -147,54 +152,87 @@ function openEdit(kind: ReferenceKind, item: ReferenceResource): void {
     typeDiplomeId: item.typeDiplomeId ? String(item.typeDiplomeId) : '',
   });
   showEditor.value = true;
+  formError.value = '';
   error.value = '';
 }
 
-function closeEditor(): void {
-  showEditor.value = false;
+function referenceName(kind: ReferenceKind, id: number | null | undefined): string {
+  if (!id) return 'Référentiel supprimé';
+  return references[kind].find((item) => item.id === id)?.label ?? 'Référentiel supprimé';
+}
+
+function contextText(kind: ReferenceKind, item: ReferenceResource): string {
+  return referenceContext(kind, item, references).join(' · ');
+}
+
+function relatedCount(kind: ReferenceKind, item: ReferenceResource): number {
+  if (kind === 'departements') {
+    return references.specialites.filter(
+      (entry) => !entry.deleted && entry.departementId === item.id,
+    ).length;
+  }
+
+  if (kind === 'types-diplomes') {
+    return references.parcours.filter(
+      (entry) => !entry.deleted && entry.typeDiplomeId === item.id,
+    ).length;
+  }
+
+  return 0;
+}
+
+function parcoursDepartement(item: ReferenceResource): string {
+  const specialite = references.specialites.find((entry) => entry.id === item.specialiteId);
+  return specialite?.departementId
+    ? referenceName('departements', specialite.departementId)
+    : 'Département indisponible';
+}
+
+function isEditing(item: ReferenceResource): boolean {
+  return showEditor.value && editor.kind === activeKind.value && editor.id === item.id;
 }
 
 async function load(): Promise<void> {
+  loading.value = true;
   error.value = '';
   try {
-    const [departements, specialites, types, parcours, studentPage] = await Promise.all([
+    const [departements, specialites, types, parcours] = await Promise.all([
       api.listReference('departements', includeDeleted.value),
       api.listReference('specialites', includeDeleted.value),
       api.listReference('types-diplomes', includeDeleted.value),
       api.listReference('parcours', includeDeleted.value),
-      api.listStudents(query.value, includeDeleted.value),
     ]);
     references.departements = departements;
     references.specialites = specialites;
     references['types-diplomes'] = types;
     references.parcours = parcours;
-    students.value = studentPage;
   } catch (caught) {
-    error.value = caught instanceof Error ? caught.message : 'Chargement impossible';
+    error.value =
+      caught instanceof Error ? caught.message : 'Chargement des référentiels impossible';
+  } finally {
+    loading.value = false;
   }
 }
 
 async function saveReference(): Promise<void> {
   const code = editor.code.trim();
   const label = editor.label.trim();
+  formError.value = '';
 
   if (editor.kind === 'parcours') {
-    const specialiteId = Number(editor.specialiteId);
-    const typeDiplomeId = Number(editor.typeDiplomeId);
-    if (!specialiteId || !typeDiplomeId) {
-      error.value = 'Sélectionnez une spécialité et un type de diplôme.';
+    if (!Number(editor.specialiteId) || !Number(editor.typeDiplomeId)) {
+      formError.value = 'Sélectionnez une spécialité et un type de diplôme.';
       return;
     }
   } else if (!code || !label) {
-    error.value = 'Le code et le libellé sont obligatoires.';
+    formError.value = 'Le code et le libellé sont obligatoires.';
     return;
   } else if (editor.kind === 'specialites' && !Number(editor.departementId)) {
-    error.value = 'Sélectionnez le département de la spécialité.';
+    formError.value = 'Sélectionnez le département de la spécialité.';
     return;
   }
 
   saving.value = true;
-  error.value = '';
   message.value = '';
   try {
     if (editor.kind === 'departements') {
@@ -226,73 +264,92 @@ async function saveReference(): Promise<void> {
     showEditor.value = false;
     await load();
   } catch (caught) {
-    error.value = caught instanceof Error ? caught.message : 'Enregistrement impossible';
+    formError.value =
+      caught instanceof Error ? caught.message : 'Enregistrement impossible';
   } finally {
     saving.value = false;
   }
 }
 
-function referenceName(kind: ReferenceKind, id: number | null | undefined): string {
-  if (!id) return 'Référentiel supprimé';
-  return references[kind].find((item) => item.id === id)?.label ?? 'Référentiel supprimé';
+function askDelete(item: ReferenceResource): void {
+  pendingDelete.value = { item, kind: activeKind.value };
+  deleteError.value = '';
 }
 
-function referenceContext(kind: ReferenceKind, item: ReferenceResource): string {
-  if (kind === 'specialites' && item.departementId) {
-    return `Département : ${referenceName('departements', item.departementId)}`;
+async function confirmDelete(reason: string): Promise<void> {
+  if (!pendingDelete.value) return;
+
+  deleting.value = true;
+  deleteError.value = '';
+  try {
+    await api.deleteReference(
+      pendingDelete.value.kind,
+      pendingDelete.value.item.id,
+      reason,
+    );
+    pendingDelete.value = null;
+    message.value = 'Référentiel supprimé.';
+    await load();
+  } catch (caught) {
+    deleteError.value =
+      caught instanceof Error ? caught.message : 'Suppression impossible';
+  } finally {
+    deleting.value = false;
   }
-  if (kind === 'parcours') {
-    return [
-      referenceName('specialites', item.specialiteId),
-      referenceName('types-diplomes', item.typeDiplomeId),
-    ].join(' · ');
-  }
-  return '';
 }
 
-async function deleteReference(kind: ReferenceKind, item: ReferenceResource): Promise<void> {
-  const reason = prompt(`Motif de suppression de « ${item.label} » ?`, 'Nettoyage du référentiel');
-  if (reason === null) return;
-  await perform(() => api.deleteReference(kind, item.id, reason), 'Référentiel supprimé.');
-}
-
-async function restoreReference(kind: ReferenceKind, item: ReferenceResource): Promise<void> {
-  await perform(() => api.restoreReference(kind, item.id), 'Référentiel restauré.');
-}
-
-async function deleteStudent(student: Etudiant): Promise<void> {
-  const reason = prompt(`Motif de suppression de ${student.nom} ?`, 'Création erronée');
-  if (reason === null) return;
-  await perform(() => api.deleteStudent(student.id, reason), 'Étudiant supprimé.');
-}
-
-async function perform(action: () => Promise<unknown>, success: string): Promise<void> {
+async function restoreReference(item: ReferenceResource): Promise<void> {
   error.value = '';
   message.value = '';
   try {
-    await action();
-    message.value = success;
+    await api.restoreReference(activeKind.value, item.id);
+    message.value = 'Référentiel restauré.';
     await load();
   } catch (caught) {
-    error.value = caught instanceof Error ? caught.message : 'Opération impossible';
+    error.value =
+      caught instanceof Error ? caught.message : 'Restauration impossible';
   }
 }
+
+watch(activeKind, () => {
+  resetFilters();
+  closeEditor();
+  pendingDelete.value = null;
+  error.value = '';
+  message.value = '';
+});
 
 onMounted(load);
 </script>
 
 <template>
   <section class="references-page">
-    <div class="page-header">
-      <div>
-        <h1>Référentiels et étudiants</h1>
-        <p>Gérez les référentiels utilisés dans les diplômes et les parcours.</p>
+    <section class="reference-section-heading" aria-labelledby="references-title">
+      <div class="reference-section-title">
+        <div>
+          <h1 id="references-title">Référentiels</h1>
+          <p>Structure académique officielle utilisée pour l’émission des diplômes.</p>
+        </div>
+        <BaseButton variant="secondary" :disabled="loading" @click="load">
+          <AppIcon name="refresh" :size="17" />
+          Actualiser
+        </BaseButton>
       </div>
-      <BaseButton variant="secondary" @click="load">
-        <AppIcon name="refresh" :size="17" />
-        Actualiser
-      </BaseButton>
-    </div>
+
+      <nav class="reference-tabs" aria-label="Sous-sections des référentiels">
+        <RouterLink
+          v-for="section in referenceSections"
+          :key="section.kind"
+          :to="`/referentiels/${section.kind}`"
+          class="reference-tab"
+          :class="{ 'is-current': section.kind === activeKind }"
+          :aria-current="section.kind === activeKind ? 'page' : undefined"
+        >
+          <span>{{ section.title }}</span>
+          <span class="tab-count">{{ activeReferenceCount(section.kind, references) }}</span>
+        </RouterLink>
+      </nav>
+    </section>
 
     <p v-if="error" class="error" role="alert">
       <AppIcon name="alert" :size="18" />
@@ -303,125 +360,286 @@ onMounted(load);
       <span>{{ message }}</span>
     </p>
 
-    <search aria-label="Rechercher dans les référentiels et les étudiants">
-      <form class="panel search-panel search-panel--compact" @submit.prevent="load">
-        <label class="field" for="student-query">
-          <span>Rechercher un étudiant</span>
+    <section class="entity-heading" :aria-labelledby="`${activeKind}-title`">
+      <div>
+        <h2 :id="`${activeKind}-title`">{{ activeSection.title }}</h2>
+        <p>{{ activeSection.description }}</p>
+      </div>
+      <BaseButton @click="openCreate">
+        <AppIcon name="plus" :size="17" />
+        Ajouter {{ activeSection.article === 'la' ? 'une' : 'un' }}
+        {{ activeSection.singular }}
+      </BaseButton>
+    </section>
+
+    <search :aria-label="`Filtrer les ${activeSection.title.toLocaleLowerCase('fr')}`">
+      <form class="reference-filter-panel" @submit.prevent="load">
+        <label class="field filter-query" for="reference-query">
+          <span>Rechercher</span>
           <input
-            id="student-query"
+            id="reference-query"
             v-model="query"
-            name="q"
             type="search"
-            placeholder="Matricule ou nom de l’étudiant"
+            :placeholder="activeSection.searchPlaceholder"
             autocomplete="off"
             spellcheck="false"
           />
         </label>
-        <label class="checkbox-field" for="include-deleted-references">
+
+        <label
+          v-if="activeKind === 'specialites' || activeKind === 'parcours'"
+          class="field filter-select"
+          for="reference-departement-filter"
+        >
+          <span>Département</span>
+          <select id="reference-departement-filter" v-model="departementFilter">
+            <option value="">Tous les départements</option>
+            <option
+              v-for="departement in references.departements.filter((item) => !item.deleted)"
+              :key="departement.id"
+              :value="String(departement.id)"
+            >
+              {{
+                activeKind === 'parcours' && departement.code
+                  ? departement.code
+                  : departement.label
+              }}
+            </option>
+          </select>
+        </label>
+
+        <label
+          v-if="activeKind === 'parcours'"
+          class="field filter-select"
+          for="reference-type-filter"
+        >
+          <span>Type de diplôme</span>
+          <select id="reference-type-filter" v-model="typeDiplomeFilter">
+            <option value="">Tous les types</option>
+            <option
+              v-for="type in references['types-diplomes'].filter((item) => !item.deleted)"
+              :key="type.id"
+              :value="String(type.id)"
+            >
+              {{ type.label }}
+            </option>
+          </select>
+        </label>
+
+        <label class="checkbox-field filter-deleted" for="include-deleted-references">
           <input
             id="include-deleted-references"
             v-model="includeDeleted"
-            name="includeDeleted"
             type="checkbox"
           />
-          <span>Inclure les éléments supprimés</span>
+          <span>Afficher les éléments supprimés</span>
         </label>
-        <BaseButton type="submit">
+
+        <BaseButton type="submit" variant="secondary" :disabled="loading">
           <AppIcon name="search" :size="17" />
-          Rechercher
+          {{ activeSection.filterAction }}
         </BaseButton>
       </form>
     </search>
 
-    <div class="references-workspace" :class="{ 'has-editor': showEditor }">
-      <div class="reference-grid" aria-label="Panneaux de référentiels">
-        <article v-for="section in sections" :key="section.kind" class="panel reference-card">
-          <div class="panel-heading">
-            <div>
-              <h2>{{ section.title }}</h2>
-              <p class="section-description">{{ section.description }}</p>
-            </div>
-            <div class="reference-heading-actions">
-              <span class="reference-count">{{ references[section.kind].length }}</span>
-              <button
-                type="button"
-                class="row-action reference-create-action"
-                @click="openCreate(section.kind)"
+    <div class="reference-workspace" :class="{ 'has-editor': showEditor }">
+      <section
+        class="reference-table-card"
+        :aria-label="`Tableau des ${activeSection.title.toLocaleLowerCase('fr')}`"
+      >
+        <p v-if="loading" class="loading-state">Chargement des référentiels…</p>
+        <div class="table-region reference-table-region">
+          <table class="data-table reference-table">
+            <caption>Liste des {{ activeSection.title.toLocaleLowerCase('fr') }}</caption>
+            <thead>
+              <tr v-if="activeKind === 'departements'">
+                <th scope="col">Code</th>
+                <th scope="col">Intitulé</th>
+                <th scope="col">Spécialités</th>
+                <th scope="col" class="actions-heading">Actions</th>
+              </tr>
+              <tr v-else-if="activeKind === 'specialites'">
+                <th scope="col">Code</th>
+                <th scope="col">Intitulé</th>
+                <th scope="col">Département</th>
+                <th scope="col" class="actions-heading">Actions</th>
+              </tr>
+              <tr v-else-if="activeKind === 'types-diplomes'">
+                <th scope="col">Code</th>
+                <th scope="col">Libellé officiel</th>
+                <th scope="col">Parcours liés</th>
+                <th scope="col" class="actions-heading">Actions</th>
+              </tr>
+              <tr v-else>
+                <th scope="col">Spécialité</th>
+                <th scope="col">Département</th>
+                <th scope="col">Type de diplôme</th>
+                <th scope="col" class="actions-heading">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="item in filteredItems"
+                :key="item.id"
+                :class="{
+                  'is-deleted-row': item.deleted,
+                  'is-selected-row': isEditing(item),
+                }"
               >
-                <AppIcon name="plus" :size="14" />
-                Ajouter
-              </button>
-            </div>
-          </div>
-          <ul class="reference-list">
-            <li v-for="item in references[section.kind]" :key="item.id">
-              <div class="reference-item-copy">
-                <span :class="{ 'is-deleted': item.deleted }">
-                  {{ item.label }}
-                  <small v-if="item.deleted">Supprimé</small>
-                </span>
-                <small v-if="item.code" class="reference-code">{{ item.code }}</small>
-                <small v-if="referenceContext(section.kind, item)" class="reference-context">
-                  {{ referenceContext(section.kind, item) }}
-                </small>
-                <small v-if="item.deleted && item.deletionReason" class="deletion-reason">
-                  {{ item.deletionReason }}
-                </small>
-              </div>
-              <div class="reference-actions">
-                <button
-                  v-if="!item.deleted"
-                  type="button"
-                  class="text-action"
-                  @click="openEdit(section.kind, item)"
-                >
-                  Modifier
-                </button>
-                <button
-                  v-if="!item.deleted"
-                  type="button"
-                  class="text-action text-action--danger"
-                  @click="deleteReference(section.kind, item)"
-                >
-                  Supprimer
-                </button>
-                <button
-                  v-if="item.deleted"
-                  type="button"
-                  class="text-action"
-                  @click="restoreReference(section.kind, item)"
-                >
-                  Restaurer
-                </button>
-              </div>
-            </li>
-            <li v-if="!references[section.kind].length" class="muted">Aucune donnée.</li>
-          </ul>
-        </article>
-      </div>
+                <template v-if="activeKind === 'departements'">
+                  <th scope="row" data-label="Code" class="reference-code">
+                    {{ item.code || '—' }}
+                  </th>
+                  <td data-label="Intitulé">
+                    <span :class="{ 'is-deleted': item.deleted }">{{ item.label }}</span>
+                    <span v-if="item.deleted" class="deleted-badge">Supprimé</span>
+                    <small
+                      v-if="item.deleted && item.deletionReason"
+                      class="deletion-reason"
+                    >
+                      Motif : {{ item.deletionReason }}
+                    </small>
+                  </td>
+                  <td data-label="Spécialités">
+                    {{ relatedCount(activeKind, item) }} spécialité(s)
+                  </td>
+                </template>
+
+                <template v-else-if="activeKind === 'specialites'">
+                  <th scope="row" data-label="Code" class="reference-code">
+                    {{ item.code || '—' }}
+                  </th>
+                  <td data-label="Intitulé">
+                    <span :class="{ 'is-deleted': item.deleted }">{{ item.label }}</span>
+                    <span v-if="item.deleted" class="deleted-badge">Supprimé</span>
+                    <small
+                      v-if="item.deleted && item.deletionReason"
+                      class="deletion-reason"
+                    >
+                      Motif : {{ item.deletionReason }}
+                    </small>
+                  </td>
+                  <td data-label="Département">{{ contextText(activeKind, item) }}</td>
+                </template>
+
+                <template v-else-if="activeKind === 'types-diplomes'">
+                  <th scope="row" data-label="Code" class="reference-code">
+                    {{ item.code || '—' }}
+                  </th>
+                  <td data-label="Libellé officiel">
+                    <span :class="{ 'is-deleted': item.deleted }">{{ item.label }}</span>
+                    <span v-if="item.deleted" class="deleted-badge">Supprimé</span>
+                    <small
+                      v-if="item.deleted && item.deletionReason"
+                      class="deletion-reason"
+                    >
+                      Motif : {{ item.deletionReason }}
+                    </small>
+                  </td>
+                  <td data-label="Parcours liés">
+                    {{ relatedCount(activeKind, item) }} parcours
+                  </td>
+                </template>
+
+                <template v-else>
+                  <th scope="row" data-label="Spécialité">
+                    <span :class="{ 'is-deleted': item.deleted }">
+                      {{ referenceName('specialites', item.specialiteId) }}
+                    </span>
+                    <span v-if="item.deleted" class="deleted-badge">Supprimé</span>
+                    <small
+                      v-if="item.deleted && item.deletionReason"
+                      class="deletion-reason"
+                    >
+                      Motif : {{ item.deletionReason }}
+                    </small>
+                  </th>
+                  <td data-label="Département">{{ parcoursDepartement(item) }}</td>
+                  <td data-label="Type de diplôme">
+                    {{ referenceName('types-diplomes', item.typeDiplomeId) }}
+                  </td>
+                </template>
+
+                <td data-label="Actions">
+                  <div class="row-actions reference-row-actions">
+                    <button
+                      v-if="!item.deleted"
+                      type="button"
+                      class="row-action"
+                      :class="{ 'is-editing': isEditing(item) }"
+                      @click="openEdit(item)"
+                    >
+                      Modifier
+                    </button>
+                    <button
+                      v-if="!item.deleted"
+                      type="button"
+                      class="row-action row-action--danger"
+                      @click="askDelete(item)"
+                    >
+                      Supprimer
+                    </button>
+                    <button
+                      v-if="item.deleted"
+                      type="button"
+                      class="row-action restore-action"
+                      @click="restoreReference(item)"
+                    >
+                      Restaurer
+                    </button>
+                  </div>
+                </td>
+              </tr>
+              <tr v-if="!loading && !filteredItems.length">
+                <td colspan="4" class="empty">
+                  {{
+                    query || departementFilter || typeDiplomeFilter
+                      ? 'Aucun résultat pour ces filtres.'
+                      : 'Aucune donnée.'
+                  }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <footer class="reference-table-footer">
+          <span>
+            {{ filteredItems.length }} élément(s) affiché(s) sur
+            {{ references[activeKind].length }}
+          </span>
+          <span>
+            {{ includeDeleted ? 'Suppressions incluses' : 'Éléments actifs uniquement' }}
+          </span>
+        </footer>
+      </section>
 
       <aside
         v-if="showEditor"
-        class="panel reference-editor"
+        class="reference-editor"
         aria-labelledby="reference-editor-title"
       >
-        <div class="panel-heading editor-heading">
+        <header class="editor-header">
           <div>
-            <span class="editor-eyebrow">{{ activeSection.title }}</span>
+            <span class="editor-eyebrow">Édition du référentiel</span>
             <h2 id="reference-editor-title">{{ editorTitle }}</h2>
           </div>
-          <BaseButton variant="ghost" aria-label="Fermer le formulaire" @click="closeEditor">
-            <AppIcon name="close" :size="17" />
-          </BaseButton>
-        </div>
-        <form class="stack" @submit.prevent="saveReference">
+          <button
+            type="button"
+            class="editor-close"
+            aria-label="Fermer le panneau d’édition"
+            @click="closeEditor"
+          >
+            <AppIcon name="close" :size="18" />
+          </button>
+        </header>
+
+        <form class="editor-form" @submit.prevent="saveReference">
           <template v-if="editor.kind === 'parcours'">
             <label class="field" for="parcours-specialite">
               <span>Spécialité</span>
               <select
                 id="parcours-specialite"
                 v-model="editor.specialiteId"
-                name="specialiteId"
                 required
                 autofocus
               >
@@ -431,18 +649,14 @@ onMounted(load);
                   :key="specialite.id"
                   :value="String(specialite.id)"
                 >
-                  {{ specialite.label }}{{ specialite.code ? ` (${specialite.code})` : '' }}
+                  {{ specialite.label
+                  }}{{ specialite.code ? ` (${specialite.code})` : '' }}
                 </option>
               </select>
             </label>
             <label class="field" for="parcours-type">
               <span>Type de diplôme</span>
-              <select
-                id="parcours-type"
-                v-model="editor.typeDiplomeId"
-                name="typeDiplomeId"
-                required
-              >
+              <select id="parcours-type" v-model="editor.typeDiplomeId" required>
                 <option value="">— Choisir un type de diplôme —</option>
                 <option
                   v-for="type in availableTypes"
@@ -457,13 +671,13 @@ onMounted(load);
               Un parcours associe une spécialité à un type de diplôme.
             </span>
           </template>
+
           <template v-else>
             <label class="field" for="reference-code">
               <span>Code</span>
               <input
                 id="reference-code"
                 v-model="editor.code"
-                name="code"
                 maxlength="255"
                 autocomplete="off"
                 spellcheck="false"
@@ -471,13 +685,15 @@ onMounted(load);
                 required
                 autofocus
               />
+              <span class="field-hint">
+                Abréviation courte utilisée dans les parcours et les exports.
+              </span>
             </label>
             <label class="field" for="reference-label">
               <span>{{ editorLabel }}</span>
               <input
                 id="reference-label"
                 v-model="editor.label"
-                name="label"
                 maxlength="255"
                 autocomplete="off"
                 :placeholder="
@@ -488,12 +704,15 @@ onMounted(load);
                 required
               />
             </label>
-            <label v-if="editor.kind === 'specialites'" class="field" for="reference-departement">
+            <label
+              v-if="editor.kind === 'specialites'"
+              class="field"
+              for="reference-departement"
+            >
               <span>Département</span>
               <select
                 id="reference-departement"
                 v-model="editor.departementId"
-                name="departementId"
                 required
               >
                 <option value="">— Choisir un département —</option>
@@ -502,76 +721,49 @@ onMounted(load);
                   :key="departement.id"
                   :value="String(departement.id)"
                 >
-                  {{ departement.label }}{{ departement.code ? ` (${departement.code})` : '' }}
+                  {{ departement.label
+                  }}{{ departement.code ? ` (${departement.code})` : '' }}
                 </option>
               </select>
+              <span class="field-hint">
+                La modification est journalisée et s’applique aux nouveaux diplômes.
+              </span>
             </label>
-            <span class="field-hint">
-              Le code et le libellé sont limités à 255 caractères.
-              <template v-if="editor.kind === 'specialites'">
-                Le département est obligatoire.
-              </template>
-            </span>
           </template>
-          <div class="editor-actions">
+
+          <p v-if="formError" class="error" role="alert">
+            <AppIcon name="alert" :size="17" />
+            <span>{{ formError }}</span>
+          </p>
+
+          <footer class="editor-actions">
             <BaseButton type="submit" :disabled="saving">
               <AppIcon :name="editor.id === null ? 'plus' : 'check'" :size="17" />
-              {{ saving ? 'Enregistrement…' : editor.id === null ? 'Créer' : 'Enregistrer' }}
+              {{
+                saving
+                  ? 'Enregistrement…'
+                  : editor.id === null
+                    ? 'Créer'
+                    : 'Enregistrer'
+              }}
             </BaseButton>
             <BaseButton variant="secondary" :disabled="saving" @click="closeEditor">
               Annuler
             </BaseButton>
-          </div>
+          </footer>
         </form>
       </aside>
     </div>
 
-    <article class="panel students-panel" aria-labelledby="students-title">
-      <div class="panel-heading">
-        <h2 id="students-title">Étudiants</h2>
-        <span class="muted">
-          {{ students?.totalElements ?? 0 }} étudiant(s)
-        </span>
-      </div>
-      <div class="table-region" role="region" aria-labelledby="students-title" tabindex="0">
-        <table class="data-table">
-          <caption>Liste des étudiants enregistrés</caption>
-          <thead>
-            <tr>
-              <th scope="col">Matricule</th>
-              <th scope="col">Nom</th>
-              <th scope="col">Naissance</th>
-              <th scope="col"><span class="visually-hidden">Actions</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="student in students?.content ?? []" :key="student.id">
-              <th scope="row" data-label="Matricule" class="mono">{{ student.matricule }}</th>
-              <td data-label="Nom" :class="{ 'is-deleted': student.deleted }">
-                {{ student.nom }}
-                <small v-if="student.deleted">Supprimé</small>
-              </td>
-              <td data-label="Naissance">
-                {{ formatDateOnly(student.dateDeNaissance) }} · {{ student.lieuDeNaissance }}
-              </td>
-              <td data-label="Actions">
-                <button
-                  v-if="!student.deleted"
-                  type="button"
-                  class="row-action row-action--danger"
-                  @click="deleteStudent(student)"
-                >
-                  Supprimer
-                </button>
-              </td>
-            </tr>
-            <tr v-if="!students?.content.length">
-              <td colspan="4" class="empty">Aucun étudiant trouvé.</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </article>
+    <ConfirmDeletionDialog
+      v-if="pendingDelete"
+      :title="deleteTitle"
+      :description="deleteDescription"
+      :error="deleteError"
+      :loading="deleting"
+      @close="pendingDelete = null"
+      @confirm="confirmDelete"
+    />
   </section>
 </template>
 
@@ -581,109 +773,190 @@ onMounted(load);
   gap: 1.5rem;
 }
 
-.references-workspace {
+.reference-section-heading {
+  border-block-end: 1px solid var(--color-outline);
+  display: grid;
+  gap: 1rem;
+}
+
+.reference-section-title {
+  align-items: center;
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+}
+
+.reference-section-title h1 {
+  font-size: clamp(1.65rem, 3vw, 2.125rem);
+  letter-spacing: -0.02em;
+  line-height: 1.18;
+  margin-block-end: 0.25rem;
+}
+
+.reference-section-title p,
+.entity-heading p {
+  color: var(--color-muted);
+  margin: 0;
+}
+
+.reference-tabs {
+  display: flex;
+  gap: 0.25rem;
+  margin-block-end: -1px;
+  overflow-x: auto;
+  scrollbar-gutter: stable;
+}
+
+.reference-tab {
+  align-items: center;
+  border-block-end: 2px solid transparent;
+  color: var(--color-muted);
+  display: inline-flex;
+  flex: none;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  gap: 0.5rem;
+  min-block-size: 44px;
+  padding: 0.625rem 1rem;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.reference-tab:hover {
+  color: var(--color-text);
+}
+
+.reference-tab.is-current {
+  border-block-end-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.tab-count {
+  background: var(--color-surface-secondary);
+  border-radius: var(--radius-sm);
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  min-inline-size: 1.6rem;
+  padding: 0.15rem 0.4rem;
+  text-align: center;
+}
+
+.reference-tab.is-current .tab-count {
+  background: #eaf1ff;
+  color: #003258;
+}
+
+.entity-heading {
+  align-items: center;
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+}
+
+.entity-heading h2 {
+  font-size: 1.125rem;
+  margin: 0 0 0.15rem;
+}
+
+.entity-heading p {
+  font-size: 0.8125rem;
+}
+
+.reference-filter-panel {
+  align-items: end;
+  background: var(--color-surface);
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding: 1rem;
+}
+
+.filter-query {
+  flex: 1 1 16rem;
+}
+
+.filter-select {
+  flex: 0 1 15rem;
+}
+
+.filter-deleted {
+  font-size: 0.8125rem;
+}
+
+.reference-filter-panel > :last-child {
+  margin-inline-start: auto;
+}
+
+.reference-workspace {
   align-items: start;
   display: grid;
   gap: 1.5rem;
   grid-template-columns: minmax(0, 1fr);
 }
 
-.references-workspace.has-editor {
-  grid-template-columns: minmax(0, 2.2fr) minmax(18rem, 1fr);
+.reference-workspace.has-editor {
+  grid-template-columns: minmax(0, 1fr) minmax(20rem, 25rem);
 }
 
-.reference-grid {
-  display: grid;
-  gap: 1.5rem;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.reference-card .panel-heading {
-  align-items: flex-start;
-}
-
-.reference-card .panel-heading h2 {
-  font-size: 1.125rem;
-}
-
-.section-description {
-  color: var(--color-muted);
-  font-size: 0.75rem;
-  line-height: 1.45;
-  margin: 0.25rem 0 0;
-  max-inline-size: 34rem;
-}
-
-.reference-heading-actions {
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  justify-content: flex-end;
-}
-
-.reference-count {
-  align-items: center;
-  background: var(--color-surface-secondary);
-  border-radius: var(--radius-sm);
-  color: var(--color-muted);
-  display: inline-flex;
-  font-size: 0.75rem;
-  font-variant-numeric: tabular-nums;
-  justify-content: center;
-  min-block-size: 24px;
-  min-inline-size: 28px;
-}
-
-.reference-create-action {
-  gap: 0.3rem;
-}
-
-.reference-list {
-  display: grid;
-  gap: 0;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.reference-list li {
-  align-items: start;
-  border-block-end: 1px solid var(--color-outline);
-  display: grid;
-  gap: 1rem;
-  grid-template-columns: minmax(0, 1fr) auto;
-  min-block-size: 48px;
-  padding-block: 0.65rem;
-}
-
-.reference-list li:last-child {
-  border-block-end: 0;
-}
-
-.reference-item-copy {
-  display: grid;
-  gap: 0.15rem;
+.reference-table-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
   min-inline-size: 0;
+  overflow: hidden;
 }
 
-.reference-list small {
-  display: block;
-  font-size: 0.7rem;
-  line-height: 1.35;
+.reference-table-region {
+  border: 0;
+  border-radius: 0;
 }
 
-.reference-code {
-  color: var(--color-muted);
+.reference-table th,
+.reference-table td {
+  padding: 0.9rem 1rem;
+}
+
+.reference-table .reference-code {
+  color: var(--color-primary);
   font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 0.75rem;
 }
 
-.reference-context {
+.actions-heading {
+  text-align: end !important;
+}
+
+.reference-row-actions {
+  flex-wrap: nowrap;
+}
+
+.row-action.is-editing {
+  background: var(--color-secondary);
+  border-color: var(--color-secondary);
+  color: #fff;
+}
+
+.restore-action {
+  border-color: var(--color-secondary);
+  color: var(--color-secondary);
+}
+
+.is-deleted-row {
+  background: #f8fafc;
+}
+
+.is-deleted-row td,
+.is-deleted-row th {
   color: var(--color-muted);
 }
 
-.is-deleted small {
-  color: var(--color-error);
+.is-selected-row {
+  background: rgb(234 241 255 / 60%);
 }
 
 .is-deleted {
@@ -691,34 +964,68 @@ onMounted(load);
   text-decoration: line-through;
 }
 
-.deletion-reason {
-  color: var(--color-error);
-  max-inline-size: 32rem;
+.deleted-badge {
+  background: var(--color-error-surface);
+  border-radius: var(--radius-sm);
+  color: #8f151e;
+  display: inline-block;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  margin-inline-start: 0.45rem;
+  padding: 0.1rem 0.35rem;
+  text-decoration: none;
+  white-space: nowrap;
 }
 
-.reference-actions {
+.deletion-reason {
+  color: var(--color-error);
+  display: block;
+  font-size: 0.75rem;
+  margin-block-start: 0.25rem;
+}
+
+.reference-table-footer {
   align-items: center;
+  background: var(--color-surface-secondary);
+  border-block-start: 1px solid var(--color-outline);
+  color: var(--color-muted);
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem 0.8rem;
-  justify-content: flex-end;
+  font-size: 0.75rem;
+  gap: 0.75rem;
+  justify-content: space-between;
+  padding: 0.75rem 1rem;
+}
+
+.loading-state {
+  color: var(--color-muted);
+  margin: 0;
+  padding: 1rem;
 }
 
 .reference-editor {
+  background: var(--color-surface);
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 0.5rem 2rem rgb(20 36 51 / 8%);
+  min-inline-size: 0;
+  overflow: hidden;
   position: sticky;
   inset-block-start: 1.5rem;
 }
 
-.editor-heading {
+.editor-header {
   align-items: flex-start;
+  border-block-end: 1px solid var(--color-outline);
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+  padding: 1.25rem;
 }
 
-.editor-heading > div {
-  min-inline-size: 0;
-}
-
-.editor-heading h2 {
+.editor-header h2 {
   font-size: 1.125rem;
+  margin: 0.2rem 0 0;
 }
 
 .editor-eyebrow {
@@ -727,8 +1034,25 @@ onMounted(load);
   font-size: 0.6875rem;
   font-weight: 700;
   letter-spacing: 0.06em;
-  margin-block-end: 0.25rem;
   text-transform: uppercase;
+}
+
+.editor-close {
+  align-items: center;
+  background: var(--color-surface);
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+  display: inline-flex;
+  justify-content: center;
+  min-block-size: 44px;
+  min-inline-size: 44px;
+}
+
+.editor-form {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem;
 }
 
 .editor-actions {
@@ -736,26 +1060,12 @@ onMounted(load);
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
-  padding-block-start: 1rem;
-}
-
-.students-panel {
-  overflow: hidden;
-  padding: 0;
-}
-
-.students-panel .panel-heading {
-  margin: 0;
+  margin: 0.25rem -1.25rem -1.25rem;
   padding: 1rem 1.25rem;
 }
 
-.students-panel .table-region {
-  border: 0;
-  border-radius: 0;
-}
-
 @media (max-width: 1180px) {
-  .references-workspace.has-editor {
+  .reference-workspace.has-editor {
     grid-template-columns: 1fr;
   }
 
@@ -764,19 +1074,80 @@ onMounted(load);
   }
 }
 
-@media (max-width: 900px) {
-  .reference-grid {
-    grid-template-columns: 1fr;
+@media (max-width: 899px) {
+  .reference-section-title,
+  .entity-heading {
+    align-items: flex-start;
+  }
+
+  .reference-filter-panel > :last-child {
+    margin-inline-start: 0;
+  }
+
+  .filter-query,
+  .filter-select {
+    flex-basis: 100%;
+  }
+
+  .reference-filter-panel > :last-child,
+  .filter-deleted {
+    flex: 1 1 auto;
+  }
+
+  .reference-editor {
+    border: 0;
+    border-radius: 0;
+    inset: 0;
+    overflow: auto;
+    position: fixed;
+    z-index: 70;
+  }
+
+  .editor-header {
+    background: var(--color-surface);
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
+  }
+
+  .editor-actions {
+    background: var(--color-surface-secondary);
+    bottom: 0;
+    position: sticky;
+    z-index: 1;
+  }
+
+  .editor-actions :deep(.base-button) {
+    flex: 1 1 10rem;
   }
 }
 
-@media (max-width: 700px) {
-  .reference-list li {
-    grid-template-columns: 1fr;
+@media (max-width: 600px) {
+  .reference-section-title {
+    display: grid;
   }
 
-  .reference-actions {
-    justify-content: flex-start;
+  .reference-section-title :deep(.base-button),
+  .entity-heading :deep(.base-button) {
+    inline-size: 100%;
+  }
+
+  .entity-heading {
+    display: grid;
+  }
+
+  .reference-filter-panel {
+    align-items: stretch;
+    display: grid;
+  }
+
+  .reference-filter-panel > :last-child {
+    inline-size: 100%;
+  }
+
+  .reference-table .reference-row-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
   }
 }
 </style>

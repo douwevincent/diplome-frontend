@@ -10,7 +10,12 @@ export const router = createRouter({
     { path: '/diplomes/nouveau', component: () => import('./views/CreateDiplomaView.vue') },
     { path: '/diplomes/:id', component: () => import('./views/DiplomaDetailView.vue') },
     { path: '/utilisateurs', component: () => import('./views/UsersView.vue') },
-    { path: '/referentiels', component: () => import('./views/ReferenceDataView.vue') },
+    { path: '/referentiels', redirect: '/referentiels/departements' },
+    {
+      path: '/referentiels/:kind(departements|specialites|types-diplomes|parcours)',
+      component: () => import('./views/ReferenceDataView.vue'),
+    },
+    { path: '/etudiants', component: () => import('./views/StudentsView.vue') },
     { path: '/registre', component: () => import('./views/RegistryView.vue') },
   ],
 });
