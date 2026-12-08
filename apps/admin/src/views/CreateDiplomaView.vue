@@ -1,15 +1,28 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import type { DiplomeOptions } from '@diplome/api-client';
+import type { DiplomeOptions, Mention } from '@diplome/api-client';
 import { AppIcon, BaseButton } from '@diplome/ui';
 import { api } from '../services/api';
+
+interface DiplomaForm {
+  numeroDiplome: string;
+  typeId: string;
+  parcoursId: string;
+  session: string;
+  mention: Mention | '';
+  anneeDelivrance: string;
+  matricule: string;
+  nom: string;
+  dateDeNaissance: string;
+  lieuDeNaissance: string;
+}
 
 const router = useRouter();
 const options = ref<DiplomeOptions | null>(null);
 const loading = ref(false);
 const error = ref('');
-const form = reactive({
+const form = reactive<DiplomaForm>({
   numeroDiplome: '',
   typeId: '',
   parcoursId: '',
@@ -38,8 +51,8 @@ async function load(): Promise<void> {
 }
 
 async function submit(): Promise<void> {
-  if (!selectedType.value || !selectedParcours.value) {
-    error.value = 'Sélectionnez un type de diplôme et un parcours.';
+  if (!selectedType.value || !selectedParcours.value || !form.mention) {
+    error.value = 'Sélectionnez un type de diplôme, un parcours et une mention.';
     return;
   }
   loading.value = true;
@@ -155,13 +168,18 @@ onMounted(load);
             </label>
             <label class="field" for="diploma-mention">
               <span>Mention</span>
-              <input
+              <select
                 id="diploma-mention"
                 v-model="form.mention"
                 name="mention"
-                placeholder="Très Bien"
+                :aria-invalid="error.startsWith('Sélectionnez')"
                 required
-              />
+              >
+                <option value="">— Choisir une mention —</option>
+                <option v-for="mention in options?.mentions" :key="mention" :value="mention">
+                  {{ mention }}
+                </option>
+              </select>
             </label>
             <label class="field" for="diploma-year">
               <span>Année de délivrance</span>

@@ -1,3 +1,19 @@
+import type { components } from './openapi';
+
+type OpenApiMention = NonNullable<
+  components['schemas']['DiplomeOptionsDto']['mentions']
+>[number];
+
+export const MENTION_VALUES = [
+  'Passable / Pass.',
+  'Assez-Bien / Third Class',
+  'Bien / Second Class Hons. Lower Division',
+  'Très-Bien / Second Class Hons. Upper Division',
+  'Excellent / First Class',
+] as const satisfies readonly OpenApiMention[];
+
+export type Mention = (typeof MENTION_VALUES)[number];
+
 export type DocumentStatus = 'VALID' | 'REVOKED' | 'REPLACED';
 export type UserRole = 'ADMIN' | 'USER' | 'ISSUER' | 'VERIFIER';
 export type VerificationOutcome =
@@ -66,7 +82,7 @@ export interface DiplomeListItem {
   matricule: string;
   nom: string;
   session: string;
-  mention: string;
+  mention: Mention;
   anneeDelivrance: string;
   status: DocumentStatus;
   revision: number;
@@ -81,7 +97,7 @@ export interface DiplomeDetail {
   numero: string;
   typeDiplome: TypeDiplome;
   session: string;
-  mention: string;
+  mention: Mention;
   anneeDelivrance: string;
   parcours: Parcours;
   etudiant: Etudiant;
@@ -113,6 +129,7 @@ export interface DiplomeOptions {
   departements: Departement[];
   specialites: Specialite[];
   parcours: Parcours[];
+  mentions: Mention[];
 }
 
 export interface CreateDiplomaPayload {
@@ -120,7 +137,7 @@ export interface CreateDiplomaPayload {
   numeroDiplome: string;
   typeDiplome: TypeDiplome;
   session: string;
-  mention: string;
+  mention: Mention;
   anneeDelivrance: string;
   parcours: Parcours;
   etudiant: {
@@ -131,6 +148,10 @@ export interface CreateDiplomaPayload {
     lieuDeNaissance: string;
   };
 }
+
+export type UpdateDiplomaPayload = Omit<CreateDiplomaPayload, 'id'> & {
+  id: number;
+};
 
 export interface StatusEvent {
   oldStatus?: DocumentStatus | null;
@@ -260,6 +281,10 @@ export class DiplomeApiClient {
 
   createDiploma(payload: CreateDiplomaPayload): Promise<DiplomeDetail> {
     return this.request('/diplomes', { method: 'POST', body: payload });
+  }
+
+  updateDiploma(id: number, payload: UpdateDiplomaPayload): Promise<DiplomeDetail> {
+    return this.request(`/diplomes/${id}`, { method: 'PUT', body: payload });
   }
 
   getDiploma(id: number): Promise<DiplomeDetail> {

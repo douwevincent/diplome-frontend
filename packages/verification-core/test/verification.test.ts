@@ -10,7 +10,7 @@ import {
   type TrustBundle,
 } from '../src';
 
-async function fixture(status: 'VALID' | 'REVOKED' = 'VALID') {
+async function fixture(status: 'VALID' | 'REVOKED' = 'VALID', mention?: string) {
   const root = await generateKeyPair('ES256');
   const document = await generateKeyPair('ES256');
   const registry = await generateKeyPair('ES256');
@@ -53,6 +53,7 @@ async function fixture(status: 'VALID' | 'REVOKED' = 'VALID') {
     numero: '01LSI/26/001',
     matricule: '00E300F',
     nom: 'ETUDIANT Test',
+    ...(mention ? { mention } : {}),
     issuedAt,
   };
   const documentJws = await new SignJWT(claims)
@@ -102,5 +103,15 @@ describe('offline verification', () => {
   it('reports a revoked registry status', async () => {
     const report = await verifyOfflineDocument(await fixture('REVOKED'));
     expect(report.result).toBe('REVOKED');
+  });
+
+  it.each([
+    'Bien',
+    'Très Bien',
+    'Bien / Second Class Hons.Lower Division',
+  ])('keeps a historical mention claim displayable: %s', async (mention) => {
+    const report = await verifyOfflineDocument(await fixture('VALID', mention));
+    expect(report.result).toBe('VALID');
+    expect(report.claims?.mention).toBe(mention);
   });
 });

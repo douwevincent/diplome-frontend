@@ -1,4 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { MENTION_VALUES } from '@diplome/api-client';
+
+const canonicalMentions = MENTION_VALUES;
 
 const stats = {
   total: 1284,
@@ -21,7 +24,7 @@ const diplomas = {
       matricule: 'MAT-2024007',
       nom: 'Aïssatou Ngo Bakari',
       session: 'Septembre 2026',
-      mention: 'Très Bien',
+      mention: canonicalMentions[3],
       anneeDelivrance: '2026-09-30',
       status: 'VALID',
       revision: 1,
@@ -39,7 +42,7 @@ const diplomas = {
       matricule: 'MAT-2023114',
       nom: 'Samuel Moussa',
       session: 'Juillet 2026',
-      mention: 'Bien',
+      mention: canonicalMentions[2],
       anneeDelivrance: '2026-07-31',
       status: 'VALID',
       revision: 1,
@@ -130,7 +133,10 @@ const references = [
   { id: 2, code: 'GC', label: 'Génie civil', deleted: false },
 ];
 
-async function mockAdminApi(page: import('@playwright/test').Page): Promise<void> {
+async function mockAdminApi(
+  page: import('@playwright/test').Page,
+  onCreate?: (payload: Record<string, unknown>) => void,
+): Promise<void> {
   await page.route('**/api/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/api/diplomes/stats') return route.fulfill({ json: stats });
@@ -153,6 +159,7 @@ async function mockAdminApi(page: import('@playwright/test').Page): Promise<void
               },
             },
           ],
+          mentions: canonicalMentions,
         },
       });
     }
@@ -170,7 +177,13 @@ async function mockAdminApi(page: import('@playwright/test').Page): Promise<void
       });
     }
     if (path === '/api/diplomes/1') return route.fulfill({ json: diplomaDetail });
-    if (path === '/api/diplomes') return route.fulfill({ json: diplomas });
+    if (path === '/api/diplomes') {
+      if (route.request().method() === 'POST') {
+        onCreate?.(route.request().postDataJSON());
+        return route.fulfill({ json: diplomaDetail });
+      }
+      return route.fulfill({ json: diplomas });
+    }
     if (path === '/api/admin/utilisateurs') return route.fulfill({ json: users });
     if (path === '/api/etudiants') return route.fulfill({ json: students });
     if (
@@ -236,4 +249,47 @@ test('renders the converted administration routes without page overflow', async 
       )
       .toBe(true);
   }
+});
+
+test('submits the canonical mention selected from the API options', async ({ page }) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem('diplome.admin.token', 'test-token');
+    sessionStorage.setItem('diplome.admin.username', 'hamadou.bello');
+  });
+  let submittedPayload: Record<string, unknown> | null = null;
+  await mockAdminApi(page, (payload) => {
+    submittedPayload = payload;
+  });
+
+  await page.goto('/admin/diplomes/nouveau');
+
+  const mentionSelect = page.getByLabel('Mention');
+  const mentionOptions = await mentionSelect.locator('option').evaluateAll((options) =>
+    options.map((option) => ({
+      label: option.textContent?.trim(),
+      value: (option as HTMLOptionElement).value,
+    })),
+  );
+  expect(mentionOptions).toEqual([
+    { label: '— Choisir une mention —', value: '' },
+    ...canonicalMentions.map((mention) => ({ label: mention, value: mention })),
+  ]);
+
+  await page.getByLabel('Numéro du diplôme').fill('DIP-2026-001285');
+  await page.getByLabel('Type de diplôme').selectOption({ label: 'Ingénieur de conception' });
+  await page
+    .getByLabel('Parcours')
+    .selectOption({ label: 'Informatique et Télécommunications / Génie informatique' });
+  await page.getByLabel('Session').fill('Septembre 2026');
+  await mentionSelect.selectOption(canonicalMentions[2]);
+  await page.getByLabel('Matricule').fill('MAT-2024007');
+  await page.getByLabel('Nom complet').fill('Aïssatou Ngo Bakari');
+  await page.getByLabel('Date de naissance').fill('2002-04-14');
+  await page.getByLabel('Lieu de naissance').fill('Maroua');
+  await page.getByRole('button', { name: 'Créer le brouillon' }).click();
+
+  await expect(page).toHaveURL(/\/admin\/diplomes\/1$/);
+  expect(submittedPayload).toMatchObject({
+    mention: 'Bien / Second Class Hons. Lower Division',
+  });
 });

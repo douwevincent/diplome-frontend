@@ -194,6 +194,7 @@ onMounted(() => load());
               <th scope="col">Numéro</th>
               <th scope="col">Titulaire</th>
               <th scope="col">Formation</th>
+              <th scope="col">Mention</th>
               <th scope="col">Statut</th>
               <th scope="col">Signature</th>
               <th scope="col"><span class="visually-hidden">Actions</span></th>
@@ -215,6 +216,7 @@ onMounted(() => load());
                 {{ item.typeDescription }}
                 <small>{{ item.session }} · {{ formatDateOnly(item.anneeDelivrance) }}</small>
               </td>
+              <td data-label="Mention">{{ item.mention }}</td>
               <td data-label="Statut"><StatusBadge :status="item.status" /></td>
               <td data-label="Signature">
                 <span :class="['signature-state', item.signed ? 'is-signed' : 'is-pending']">
@@ -239,7 +241,7 @@ onMounted(() => load());
               </td>
             </tr>
             <tr v-if="!loading && !page?.content.length">
-              <td colspan="6" class="empty">Aucun diplôme ne correspond aux critères.</td>
+              <td colspan="7" class="empty">Aucun diplôme ne correspond aux critères.</td>
             </tr>
           </tbody>
         </table>

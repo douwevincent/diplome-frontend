@@ -47,6 +47,7 @@ export interface DocumentClaims {
   typeDiplome?: string;
   session?: string;
   anneeDelivrance?: string;
+  /** Historical QRs may contain legacy free-form labels and must remain displayable. */
   mention?: string;
   departement?: string;
   specialite?: string;
