@@ -7,7 +7,10 @@ export const router = createRouter({
     { path: '/login', component: () => import('./views/LoginView.vue'), meta: { public: true } },
     { path: '/', component: () => import('./views/DashboardView.vue') },
     { path: '/diplomes', component: () => import('./views/DiplomasView.vue') },
-    { path: '/diplomes/nouveau', component: () => import('./views/CreateDiplomaView.vue') },
+    {
+      path: '/diplomes/nouveau',
+      redirect: { path: '/diplomes', query: { nouveau: '1' } },
+    },
     { path: '/diplomes/:id', component: () => import('./views/DiplomaDetailView.vue') },
     { path: '/utilisateurs', component: () => import('./views/UsersView.vue') },
     { path: '/referentiels', redirect: '/referentiels/departements' },

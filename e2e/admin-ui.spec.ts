@@ -213,6 +213,25 @@ async function mockAdminApi(
       });
     }
     if (path === '/api/diplomes/1') return route.fulfill({ json: diplomaDetail });
+    if (path === '/api/diplomes/2') {
+      return route.fulfill({
+        json: {
+          ...diplomaDetail,
+          ...diplomas.content[1],
+          numero: 'DIP-2026-001283',
+          signed: false,
+          done: false,
+          signedAt: null,
+          keyId: null,
+          etudiant: {
+            ...diplomaDetail.etudiant,
+            id: 2,
+            matricule: 'MAT-2023114',
+            nom: 'Samuel Moussa',
+          },
+        },
+      });
+    }
     if (path === '/api/diplomes') {
       if (route.request().method() === 'POST') {
         onCreate?.(route.request().postDataJSON());
@@ -293,10 +312,9 @@ test('renders the converted administration routes without page overflow', async 
 
   const routes: Array<[string, string]> = [
     ['/admin/diplomes', 'Diplômes'],
-    ['/admin/diplomes/nouveau', 'Nouveau diplôme'],
     ['/admin/diplomes/1', 'Aïssatou Ngo Bakari'],
     ['/admin/utilisateurs', 'Utilisateurs'],
-    ['/admin/referentiels', 'Référentiels et étudiants'],
+    ['/admin/referentiels', 'Référentiels'],
     ['/admin/registre', 'Registre et clés'],
   ];
 
@@ -311,6 +329,17 @@ test('renders the converted administration routes without page overflow', async 
       )
       .toBe(true);
   }
+
+  await page.goto('/admin/diplomes/nouveau');
+  await expect(page.getByRole('heading', { name: 'Diplômes', level: 1 })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Nouveau diplôme' })).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+      ),
+    )
+    .toBe(true);
 });
 
 test('creates, edits and deletes reference data through the administrative forms', async ({
@@ -327,57 +356,60 @@ test('creates, edits and deletes reference data through the administrative forms
   }> = [];
   await mockAdminApi(page, undefined, (mutation) => referenceMutations.push(mutation));
 
-  await page.goto('/admin/referentiels');
+  await page.goto('/admin/referentiels/departements');
 
-  const departmentCard = page
-    .locator('.reference-card')
-    .filter({ has: page.getByRole('heading', { name: 'Départements', exact: true }) });
-  await departmentCard.getByRole('button', { name: 'Ajouter' }).click();
-  await expect(page.getByRole('heading', { name: 'Nouveau département' })).toBeVisible();
-  await page.getByLabel('Code').fill('MATH');
-  await page.getByLabel('Intitulé').fill('Mathématiques et Informatique');
-  await page.getByRole('button', { name: 'Créer', exact: true }).click();
+  await page.getByRole('button', { name: 'Ajouter un département' }).click();
+  const departmentDialog = page.getByRole('dialog', { name: 'Nouveau département' });
+  await expect(departmentDialog).toHaveAttribute('aria-modal', 'true');
+  await departmentDialog.getByLabel('Code').fill('MATH');
+  await departmentDialog.getByLabel('Intitulé').fill('Mathématiques et Informatique');
+  await departmentDialog.getByRole('button', { name: 'Créer', exact: true }).click();
   await expect(page.getByText('Référentiel créé.')).toBeVisible();
 
-  const specialtyCard = page
-    .locator('.reference-card')
-    .filter({ has: page.getByRole('heading', { name: 'Spécialités', exact: true }) });
-  await specialtyCard.getByRole('button', { name: 'Modifier' }).first().click();
-  await expect(page.getByRole('heading', { name: 'Modifier la spécialité' })).toBeVisible();
-  await page.getByLabel('Code').fill('GCI');
-  await page.getByLabel('Intitulé').fill('Génie civil industriel');
-  await page.getByLabel('Département').selectOption('1');
-  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await page.getByRole('link', { name: /Spécialités/ }).click();
+  await page.getByRole('button', { name: 'Modifier' }).first().click();
+  const specialtyDialog = page.getByRole('dialog', { name: 'Modifier la spécialité' });
+  await expect(specialtyDialog).toBeVisible();
+  await specialtyDialog.getByLabel('Code').fill('GCI');
+  await specialtyDialog.getByLabel('Intitulé').fill('Génie civil industriel');
+  await specialtyDialog.getByLabel('Département').selectOption('1');
+  await specialtyDialog.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.getByText('Référentiel modifié.')).toBeVisible();
 
-  const typeCard = page
-    .locator('.reference-card')
-    .filter({ has: page.getByRole('heading', { name: 'Types de diplômes', exact: true }) });
-  await typeCard.getByRole('button', { name: 'Ajouter' }).click();
-  await expect(page.getByRole('heading', { name: 'Nouveau type de diplôme' })).toBeVisible();
-  await page.getByLabel('Code').fill('LIC');
-  await page.getByLabel('Description').fill('Licence professionnelle');
-  await page.getByRole('button', { name: 'Créer', exact: true }).click();
+  await page.getByRole('link', { name: /Types de diplômes/ }).click();
+  await page.getByRole('button', { name: 'Ajouter un type de diplôme' }).click();
+  const typeDialog = page.getByRole('dialog', { name: 'Nouveau type de diplôme' });
+  await expect(typeDialog).toBeVisible();
+  await typeDialog.getByLabel('Code').fill('LIC');
+  await typeDialog.getByLabel('Libellé officiel').fill('Licence professionnelle');
+  await typeDialog.getByRole('button', { name: 'Créer', exact: true }).click();
   await expect(page.getByText('Référentiel créé.')).toBeVisible();
 
-  const parcoursCard = page
-    .locator('.reference-card')
-    .filter({ has: page.getByRole('heading', { name: 'Parcours', exact: true }) });
-  await parcoursCard.getByRole('button', { name: 'Ajouter' }).click();
-  await expect(page.getByRole('heading', { name: 'Nouveau parcours' })).toBeVisible();
-  await page.getByLabel('Spécialité').selectOption('1');
-  await page.getByLabel('Type de diplôme').selectOption('1');
-  await page.getByRole('button', { name: 'Créer', exact: true }).click();
+  await page.getByRole('link', { name: /Parcours/ }).click();
+  await page.getByRole('button', { name: 'Ajouter un parcours' }).click();
+  const parcoursDialog = page.getByRole('dialog', { name: 'Nouveau parcours' });
+  await expect(parcoursDialog).toBeVisible();
+  await parcoursDialog.getByLabel('Spécialité').selectOption('1');
+  await parcoursDialog.getByLabel('Type de diplôme').selectOption('1');
+  await parcoursDialog.getByRole('button', { name: 'Créer', exact: true }).click();
   await expect(page.getByText('Référentiel créé.')).toBeVisible();
 
-  await parcoursCard.getByRole('button', { name: 'Modifier' }).first().click();
-  await expect(page.getByRole('heading', { name: 'Modifier le parcours' })).toBeVisible();
-  await page.getByLabel('Type de diplôme').selectOption('2');
-  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await page.getByRole('button', { name: 'Modifier' }).first().click();
+  const parcoursEditDialog = page.getByRole('dialog', { name: 'Modifier le parcours' });
+  await expect(parcoursEditDialog).toBeVisible();
+  await parcoursEditDialog.getByLabel('Type de diplôme').selectOption('2');
+  await parcoursEditDialog.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.getByText('Référentiel modifié.')).toBeVisible();
 
-  page.once('dialog', (dialog) => dialog.accept('Référentiel de test'));
-  await departmentCard.getByRole('button', { name: 'Supprimer' }).first().click();
+  await page.getByRole('link', { name: /Départements/ }).click();
+  await page.getByRole('button', { name: 'Supprimer' }).first().click();
+  const deleteDialog = page.getByRole('dialog', {
+    name: 'Supprimer « Informatique et Télécommunications »',
+  });
+  await expect(deleteDialog).toBeVisible();
+  await deleteDialog.getByLabel('Motif de suppression').fill('Référentiel de test');
+  await deleteDialog.getByRole('button', { name: 'Supprimer le référentiel' }).click();
+  await expect(page.getByText('Référentiel supprimé.')).toBeVisible();
 
   await expect
     .poll(() => referenceMutations.length)
@@ -416,6 +448,89 @@ test('creates, edits and deletes reference data through the administrative forms
   ]);
 });
 
+test('opens account mutations in accessible modal dialogs', async ({ page }) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem('diplome.admin.token', 'test-token');
+    sessionStorage.setItem('diplome.admin.username', 'hamadou.bello');
+  });
+  await mockAdminApi(page);
+  await page.goto('/admin/utilisateurs');
+
+  await page.getByRole('button', { name: 'Créer un utilisateur' }).click();
+  const createDialog = page.getByRole('dialog', { name: 'Créer un utilisateur' });
+  await expect(createDialog).toHaveAttribute('aria-modal', 'true');
+  await expect(createDialog.getByLabel('Nom d’utilisateur')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(createDialog).not.toBeVisible();
+
+  await page.getByRole('button', { name: 'Modifier' }).first().click();
+  const editDialog = page.getByRole('dialog', { name: 'Modifier hamadou.bello' });
+  await expect(editDialog).toBeVisible();
+  await expect(editDialog.getByLabel('Email')).toBeFocused();
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: 'Verrouiller', exact: true }).click();
+  const lockDialog = page.getByRole('dialog', {
+    name: 'Verrouiller le compte de hamadou.bello',
+  });
+  await expect(lockDialog).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: 'Réinitialiser' }).first().click();
+  const resetDialog = page.getByRole('dialog', {
+    name: 'Réinitialiser le mot de passe de hamadou.bello',
+  });
+  await expect(resetDialog).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: 'Supprimer' }).first().click();
+  const deleteDialog = page.getByRole('dialog', {
+    name: 'Supprimer le compte de hamadou.bello',
+  });
+  const reasonInput = deleteDialog.getByLabel('Motif de suppression');
+  await expect(reasonInput).toBeVisible();
+  await expect(reasonInput).toBeFocused();
+  await reasonInput.fill('Compte de test');
+  await page.keyboard.press('Escape');
+  await expect(deleteDialog).not.toBeVisible();
+});
+
+test('opens diploma edits and lifecycle actions in modal dialogs', async ({ page }) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem('diplome.admin.token', 'test-token');
+    sessionStorage.setItem('diplome.admin.username', 'hamadou.bello');
+  });
+  await mockAdminApi(page);
+  await page.goto('/admin/diplomes');
+
+  const draftRow = page.locator('tr').filter({ hasText: 'DIP-2026-001283' });
+  await draftRow.getByRole('button', { name: 'Modifier' }).click();
+  const editDialog = page.getByRole('dialog', { name: 'Modifier le diplôme' });
+  await expect(editDialog).toHaveAttribute('aria-modal', 'true');
+  await expect(editDialog.getByLabel('Numéro du diplôme')).toHaveValue('DIP-2026-001283');
+  await page.keyboard.press('Escape');
+
+  await draftRow.getByRole('button', { name: 'Supprimer' }).click();
+  const deleteDialog = page.getByRole('dialog', {
+    name: 'Supprimer le diplôme DIP-2026-001283',
+  });
+  await expect(deleteDialog.getByLabel('Motif de suppression')).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await page.goto('/admin/diplomes/1');
+  await page.getByRole('button', { name: 'Révoquer le diplôme' }).click();
+  const revokeDialog = page.getByRole('dialog', { name: 'Révoquer ce diplôme' });
+  await expect(revokeDialog.getByLabel('Motif de révocation')).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: 'Remplacer le diplôme' }).click();
+  const replaceDialog = page.getByRole('dialog', { name: 'Remplacer ce diplôme' });
+  await expect(
+    replaceDialog.getByLabel('Document ID du diplôme de remplacement'),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+});
+
 test('submits the canonical mention selected from the API options', async ({ page }) => {
   await page.addInitScript(() => {
     sessionStorage.setItem('diplome.admin.token', 'test-token');
@@ -427,8 +542,10 @@ test('submits the canonical mention selected from the API options', async ({ pag
   });
 
   await page.goto('/admin/diplomes/nouveau');
+  const diplomaDialog = page.getByRole('dialog', { name: 'Nouveau diplôme' });
+  await expect(diplomaDialog).toBeVisible();
 
-  const mentionSelect = page.getByLabel('Mention');
+  const mentionSelect = diplomaDialog.getByLabel('Mention');
   const mentionOptions = await mentionSelect.locator('option').evaluateAll((options) =>
     options.map((option) => ({
       label: option.textContent?.trim(),
@@ -440,21 +557,23 @@ test('submits the canonical mention selected from the API options', async ({ pag
     ...canonicalMentions.map((mention) => ({ label: mention, value: mention })),
   ]);
 
-  await page.getByLabel('Numéro du diplôme').fill('DIP-2026-001285');
-  await page.getByLabel('Type de diplôme').selectOption({ label: 'Ingénieur de conception' });
-  await page
+  await diplomaDialog.getByLabel('Numéro du diplôme').fill('DIP-2026-001285');
+  await diplomaDialog
+    .getByLabel('Type de diplôme')
+    .selectOption({ label: 'Ingénieur de conception' });
+  await diplomaDialog
     .getByLabel('Parcours')
     .selectOption({
       label:
         'Informatique et Télécommunications / Génie informatique — Ingénieur de conception',
     });
-  await page.getByLabel('Session').fill('Septembre 2026');
+  await diplomaDialog.getByLabel('Session').fill('Septembre 2026');
   await mentionSelect.selectOption(canonicalMentions[2]);
-  await page.getByLabel('Matricule').fill('MAT-2024007');
-  await page.getByLabel('Nom complet').fill('Aïssatou Ngo Bakari');
-  await page.getByLabel('Date de naissance').fill('2002-04-14');
-  await page.getByLabel('Lieu de naissance').fill('Maroua');
-  await page.getByRole('button', { name: 'Créer le brouillon' }).click();
+  await diplomaDialog.getByLabel('Matricule').fill('MAT-2024007');
+  await diplomaDialog.getByLabel('Nom complet').fill('Aïssatou Ngo Bakari');
+  await diplomaDialog.getByLabel('Date de naissance').fill('2002-04-14');
+  await diplomaDialog.getByLabel('Lieu de naissance').fill('Maroua');
+  await diplomaDialog.getByRole('button', { name: 'Créer le brouillon' }).click();
 
   await expect(page).toHaveURL(/\/admin\/diplomes\/1$/);
   expect(submittedPayload).toMatchObject({

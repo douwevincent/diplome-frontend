@@ -2,8 +2,8 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import type { ReferenceKind, ReferenceResource } from '@diplome/api-client';
-import { AppIcon, BaseButton } from '@diplome/ui';
-import ConfirmDeletionDialog from '../components/ConfirmDeletionDialog.vue';
+import { AppIcon, BaseButton, BaseDialog } from '@diplome/ui';
+import ConfirmActionDialog from '../components/ConfirmActionDialog.vue';
 import {
   activeReferenceCount,
   filterReferenceItems,
@@ -41,8 +41,11 @@ const deleteError = ref('');
 const loading = ref(false);
 const saving = ref(false);
 const deleting = ref(false);
+const restoring = ref(false);
 const showEditor = ref(false);
 const pendingDelete = ref<PendingDelete | null>(null);
+const pendingRestore = ref<ReferenceResource | null>(null);
+const restoreError = ref('');
 const references = reactive<ReferenceCollection>({
   departements: [],
   specialites: [],
@@ -188,10 +191,6 @@ function parcoursDepartement(item: ReferenceResource): string {
     : 'Département indisponible';
 }
 
-function isEditing(item: ReferenceResource): boolean {
-  return showEditor.value && editor.kind === activeKind.value && editor.id === item.id;
-}
-
 async function load(): Promise<void> {
   loading.value = true;
   error.value = '';
@@ -298,16 +297,32 @@ async function confirmDelete(reason: string): Promise<void> {
   }
 }
 
-async function restoreReference(item: ReferenceResource): Promise<void> {
-  error.value = '';
+function askRestore(item: ReferenceResource): void {
+  pendingRestore.value = item;
+  restoreError.value = '';
+}
+
+function closeRestore(): void {
+  if (restoring.value) return;
+  pendingRestore.value = null;
+  restoreError.value = '';
+}
+
+async function confirmRestore(): Promise<void> {
+  if (!pendingRestore.value) return;
+  restoring.value = true;
+  restoreError.value = '';
   message.value = '';
   try {
-    await api.restoreReference(activeKind.value, item.id);
+    await api.restoreReference(activeKind.value, pendingRestore.value.id);
+    pendingRestore.value = null;
     message.value = 'Référentiel restauré.';
     await load();
   } catch (caught) {
-    error.value =
+    restoreError.value =
       caught instanceof Error ? caught.message : 'Restauration impossible';
+  } finally {
+    restoring.value = false;
   }
 }
 
@@ -315,6 +330,7 @@ watch(activeKind, () => {
   resetFilters();
   closeEditor();
   pendingDelete.value = null;
+  pendingRestore.value = null;
   error.value = '';
   message.value = '';
 });
@@ -442,7 +458,7 @@ onMounted(load);
       </form>
     </search>
 
-    <div class="reference-workspace" :class="{ 'has-editor': showEditor }">
+    <div class="reference-workspace">
       <section
         class="reference-table-card"
         :aria-label="`Tableau des ${activeSection.title.toLocaleLowerCase('fr')}`"
@@ -483,7 +499,6 @@ onMounted(load);
                 :key="item.id"
                 :class="{
                   'is-deleted-row': item.deleted,
-                  'is-selected-row': isEditing(item),
                 }"
               >
                 <template v-if="activeKind === 'departements'">
@@ -566,7 +581,6 @@ onMounted(load);
                       v-if="!item.deleted"
                       type="button"
                       class="row-action"
-                      :class="{ 'is-editing': isEditing(item) }"
                       @click="openEdit(item)"
                     >
                       Modifier
@@ -583,7 +597,7 @@ onMounted(load);
                       v-if="item.deleted"
                       type="button"
                       class="row-action restore-action"
-                      @click="restoreReference(item)"
+                      @click="askRestore(item)"
                     >
                       Restaurer
                     </button>
@@ -613,26 +627,14 @@ onMounted(load);
         </footer>
       </section>
 
-      <aside
+      <BaseDialog
         v-if="showEditor"
-        class="reference-editor"
-        aria-labelledby="reference-editor-title"
+        :title="editorTitle"
+        eyebrow="Édition du référentiel"
+        :busy="saving"
+        size="small"
+        @close="closeEditor"
       >
-        <header class="editor-header">
-          <div>
-            <span class="editor-eyebrow">Édition du référentiel</span>
-            <h2 id="reference-editor-title">{{ editorTitle }}</h2>
-          </div>
-          <button
-            type="button"
-            class="editor-close"
-            aria-label="Fermer le panneau d’édition"
-            @click="closeEditor"
-          >
-            <AppIcon name="close" :size="18" />
-          </button>
-        </header>
-
         <form class="editor-form" @submit.prevent="saveReference">
           <template v-if="editor.kind === 'parcours'">
             <label class="field" for="parcours-specialite">
@@ -736,7 +738,10 @@ onMounted(load);
             <span>{{ formError }}</span>
           </p>
 
-          <footer class="editor-actions">
+          <div class="dialog-actions">
+            <BaseButton variant="secondary" :disabled="saving" @click="closeEditor">
+              Annuler
+            </BaseButton>
             <BaseButton type="submit" :disabled="saving">
               <AppIcon :name="editor.id === null ? 'plus' : 'check'" :size="17" />
               {{
@@ -747,22 +752,40 @@ onMounted(load);
                     : 'Enregistrer'
               }}
             </BaseButton>
-            <BaseButton variant="secondary" :disabled="saving" @click="closeEditor">
-              Annuler
-            </BaseButton>
-          </footer>
+          </div>
         </form>
-      </aside>
+      </BaseDialog>
     </div>
 
-    <ConfirmDeletionDialog
+    <ConfirmActionDialog
       v-if="pendingDelete"
       :title="deleteTitle"
       :description="deleteDescription"
+      confirm-label="Supprimer le référentiel"
+      confirm-icon="trash"
+      confirm-variant="danger"
+      show-reason
+      reason-required
+      reason-label="Motif de suppression"
+      reason-placeholder="ex. Doublon ou nettoyage du référentiel"
+      note="Cette opération est journalisée. Un motif administratif est obligatoire."
       :error="deleteError"
       :loading="deleting"
       @close="pendingDelete = null"
       @confirm="confirmDelete"
+    />
+
+    <ConfirmActionDialog
+      v-if="pendingRestore"
+      :title="`Restaurer « ${pendingRestore.label} »`"
+      description="Le référentiel sera de nouveau proposé dans les listes et les formulaires."
+      confirm-label="Restaurer"
+      confirm-icon="refresh"
+      :show-reason="false"
+      :error="restoreError"
+      :loading="restoring"
+      @close="closeRestore"
+      @confirm="confirmRestore"
     />
   </section>
 </template>
@@ -898,10 +921,6 @@ onMounted(load);
   grid-template-columns: minmax(0, 1fr);
 }
 
-.reference-workspace.has-editor {
-  grid-template-columns: minmax(0, 1fr) minmax(20rem, 25rem);
-}
-
 .reference-table-card {
   background: var(--color-surface);
   border: 1px solid var(--color-outline);
@@ -935,12 +954,6 @@ onMounted(load);
   flex-wrap: nowrap;
 }
 
-.row-action.is-editing {
-  background: var(--color-secondary);
-  border-color: var(--color-secondary);
-  color: #fff;
-}
-
 .restore-action {
   border-color: var(--color-secondary);
   color: var(--color-secondary);
@@ -953,10 +966,6 @@ onMounted(load);
 .is-deleted-row td,
 .is-deleted-row th {
   color: var(--color-muted);
-}
-
-.is-selected-row {
-  background: rgb(234 241 255 / 60%);
 }
 
 .is-deleted {
@@ -1003,75 +1012,9 @@ onMounted(load);
   padding: 1rem;
 }
 
-.reference-editor {
-  background: var(--color-surface);
-  border: 1px solid var(--color-outline);
-  border-radius: var(--radius-lg);
-  box-shadow: 0 0.5rem 2rem rgb(20 36 51 / 8%);
-  min-inline-size: 0;
-  overflow: hidden;
-  position: sticky;
-  inset-block-start: 1.5rem;
-}
-
-.editor-header {
-  align-items: flex-start;
-  border-block-end: 1px solid var(--color-outline);
-  display: flex;
-  gap: 1rem;
-  justify-content: space-between;
-  padding: 1.25rem;
-}
-
-.editor-header h2 {
-  font-size: 1.125rem;
-  margin: 0.2rem 0 0;
-}
-
-.editor-eyebrow {
-  color: var(--color-secondary);
-  display: block;
-  font-size: 0.6875rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.editor-close {
-  align-items: center;
-  background: var(--color-surface);
-  border: 1px solid var(--color-outline);
-  border-radius: var(--radius-md);
-  color: var(--color-text);
-  display: inline-flex;
-  justify-content: center;
-  min-block-size: 44px;
-  min-inline-size: 44px;
-}
-
 .editor-form {
   display: grid;
   gap: 1rem;
-  padding: 1.25rem;
-}
-
-.editor-actions {
-  border-block-start: 1px solid var(--color-outline);
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  margin: 0.25rem -1.25rem -1.25rem;
-  padding: 1rem 1.25rem;
-}
-
-@media (max-width: 1180px) {
-  .reference-workspace.has-editor {
-    grid-template-columns: 1fr;
-  }
-
-  .reference-editor {
-    position: static;
-  }
 }
 
 @media (max-width: 899px) {
@@ -1092,33 +1035,6 @@ onMounted(load);
   .reference-filter-panel > :last-child,
   .filter-deleted {
     flex: 1 1 auto;
-  }
-
-  .reference-editor {
-    border: 0;
-    border-radius: 0;
-    inset: 0;
-    overflow: auto;
-    position: fixed;
-    z-index: 70;
-  }
-
-  .editor-header {
-    background: var(--color-surface);
-    position: sticky;
-    inset-block-start: 0;
-    z-index: 1;
-  }
-
-  .editor-actions {
-    background: var(--color-surface-secondary);
-    bottom: 0;
-    position: sticky;
-    z-index: 1;
-  }
-
-  .editor-actions :deep(.base-button) {
-    flex: 1 1 10rem;
   }
 }
 

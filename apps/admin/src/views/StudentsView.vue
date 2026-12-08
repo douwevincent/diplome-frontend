@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue';
 import type { Etudiant, PageResponse } from '@diplome/api-client';
 import { AppIcon, BaseButton, formatDateOnly } from '@diplome/ui';
-import ConfirmDeletionDialog from '../components/ConfirmDeletionDialog.vue';
+import ConfirmActionDialog from '../components/ConfirmActionDialog.vue';
 import { api } from '../services/api';
 
 const includeDeleted = ref(false);
@@ -176,10 +176,18 @@ onMounted(load);
       </footer>
     </section>
 
-    <ConfirmDeletionDialog
+    <ConfirmActionDialog
       v-if="pendingDelete"
       :title="deleteTitle"
       :description="deleteDescription"
+      confirm-label="Supprimer le dossier"
+      confirm-icon="trash"
+      confirm-variant="danger"
+      show-reason
+      reason-required
+      reason-label="Motif de suppression"
+      reason-placeholder="ex. Dossier créé en double"
+      note="Cette opération est journalisée. Un motif administratif est obligatoire."
       :error="deleteError"
       :loading="deleting"
       @close="pendingDelete = null"

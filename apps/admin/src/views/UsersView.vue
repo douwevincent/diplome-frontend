@@ -1,21 +1,81 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue';
-import type { PageResponse, User, UserRole } from '@diplome/api-client';
-import { AppIcon, BaseButton, formatDate } from '@diplome/ui';
+import { computed, onMounted, ref } from 'vue';
+import type { PageResponse, User } from '@diplome/api-client';
+import { AppIcon, BaseButton, formatDate, type AppIconName } from '@diplome/ui';
+import ConfirmActionDialog from '../components/ConfirmActionDialog.vue';
+import TemporaryPasswordDialog from '../components/TemporaryPasswordDialog.vue';
+import UserFormDialog, {
+  type UserFormSubmission,
+} from '../components/UserFormDialog.vue';
 import { api } from '../services/api';
+
+type UserActionKind = 'lock' | 'unlock' | 'reset' | 'delete';
+
+interface UserAction {
+  kind: UserActionKind;
+  user: User;
+}
 
 const page = ref<PageResponse<User> | null>(null);
 const includeDeleted = ref(false);
 const query = ref('');
 const error = ref('');
 const message = ref('');
-const showForm = ref(true);
-const form = reactive({
-  username: '',
-  email: '',
-  password: '',
-  role: 'ISSUER' as UserRole,
+
+const userFormMode = ref<'create' | 'edit' | null>(null);
+const selectedUser = ref<User | null>(null);
+const formLoading = ref(false);
+const formError = ref('');
+
+const pendingAction = ref<UserAction | null>(null);
+const actionLoading = ref(false);
+const actionError = ref('');
+const temporaryPassword = ref<{ username: string; password: string } | null>(null);
+
+const actionTitle = computed(() => {
+  if (!pendingAction.value) return '';
+  const { kind, user } = pendingAction.value;
+  if (kind === 'lock') return `Verrouiller le compte de ${user.username}`;
+  if (kind === 'unlock') return `Déverrouiller le compte de ${user.username}`;
+  if (kind === 'reset') return `Réinitialiser le mot de passe de ${user.username}`;
+  return `Supprimer le compte de ${user.username}`;
 });
+
+const actionDescription = computed(() => {
+  if (!pendingAction.value) return '';
+  const { kind, user } = pendingAction.value;
+  if (kind === 'lock') {
+    return 'L’utilisateur ne pourra plus se connecter jusqu’au déverrouillage du compte.';
+  }
+  if (kind === 'unlock') {
+    return 'L’utilisateur pourra de nouveau se connecter avec ses identifiants actuels.';
+  }
+  if (kind === 'reset') {
+    return 'Un nouveau mot de passe temporaire sera généré et affiché une seule fois.';
+  }
+  return `Cette action archive le compte ${user.email} et conserve le motif dans le journal d’audit.`;
+});
+
+const actionConfirmLabel = computed(() => {
+  if (!pendingAction.value) return 'Confirmer';
+  if (pendingAction.value.kind === 'lock') return 'Verrouiller';
+  if (pendingAction.value.kind === 'unlock') return 'Déverrouiller';
+  if (pendingAction.value.kind === 'reset') return 'Réinitialiser';
+  return 'Supprimer le compte';
+});
+
+const actionConfirmIcon = computed<AppIconName>(() => {
+  if (!pendingAction.value) return 'check';
+  if (pendingAction.value.kind === 'lock') return 'lock';
+  if (pendingAction.value.kind === 'unlock') return 'key';
+  if (pendingAction.value.kind === 'reset') return 'refresh';
+  return 'trash';
+});
+
+const actionRequiresReason = computed(() => pendingAction.value?.kind === 'delete');
+const actionIsDanger = computed(
+  () => pendingAction.value?.kind === 'delete' || pendingAction.value?.kind === 'lock',
+);
 
 async function load(): Promise<void> {
   error.value = '';
@@ -31,57 +91,94 @@ async function load(): Promise<void> {
   }
 }
 
-async function createUser(): Promise<void> {
-  error.value = '';
+function openCreate(): void {
+  selectedUser.value = null;
+  formError.value = '';
+  userFormMode.value = 'create';
+}
+
+function openEdit(user: User): void {
+  selectedUser.value = user;
+  formError.value = '';
+  userFormMode.value = 'edit';
+}
+
+function closeUserForm(): void {
+  if (formLoading.value) return;
+  userFormMode.value = null;
+  selectedUser.value = null;
+  formError.value = '';
+}
+
+async function saveUser(payload: UserFormSubmission): Promise<void> {
+  formLoading.value = true;
+  formError.value = '';
   try {
-    await api.createUser(form);
-    Object.assign(form, {
-      username: '',
-      email: '',
-      password: '',
-      role: 'ISSUER',
-    });
-    message.value = 'Utilisateur créé.';
+    if (userFormMode.value === 'create') {
+      await api.createUser(payload);
+      message.value = 'Utilisateur créé.';
+    } else if (selectedUser.value) {
+      if (payload.email !== selectedUser.value.email) {
+        await api.updateUserEmail(selectedUser.value.id, payload.email);
+      }
+      if (payload.role !== selectedUser.value.role) {
+        await api.changeUserRole(selectedUser.value.id, payload.role);
+      }
+      message.value = 'Utilisateur modifié.';
+    }
+    userFormMode.value = null;
+    selectedUser.value = null;
     await load();
   } catch (caught) {
-    error.value = caught instanceof Error ? caught.message : 'Création impossible';
+    formError.value = caught instanceof Error ? caught.message : 'Enregistrement impossible';
+  } finally {
+    formLoading.value = false;
   }
 }
 
-async function changeRole(user: User, event: Event): Promise<void> {
-  const role = (event.target as HTMLSelectElement).value as UserRole;
-  await perform(() => api.changeUserRole(user.id, role), 'Rôle modifié.');
+function askAction(kind: UserActionKind, user: User): void {
+  pendingAction.value = { kind, user };
+  actionError.value = '';
 }
 
-async function toggleLock(user: User): Promise<void> {
-  await perform(
-    () => (user.locked ? api.unlockUser(user.id) : api.lockUser(user.id)),
-    user.locked ? 'Compte déverrouillé.' : 'Compte verrouillé.',
-  );
+function closeAction(): void {
+  if (actionLoading.value) return;
+  pendingAction.value = null;
+  actionError.value = '';
 }
 
-async function resetPassword(user: User): Promise<void> {
-  await perform(async () => {
-    const result = await api.resetUserPassword(user.id);
-    alert(`Mot de passe temporaire de ${user.username} :\n\n${result.temporaryPassword}`);
-  }, 'Mot de passe réinitialisé.');
-}
-
-async function removeUser(user: User): Promise<void> {
-  const reason = prompt(`Motif de suppression de ${user.username} ?`, 'Retrait du compte');
-  if (reason === null) return;
-  await perform(() => api.deleteUser(user.id, reason), 'Utilisateur supprimé.');
-}
-
-async function perform(action: () => Promise<unknown>, success: string): Promise<void> {
-  error.value = '';
+async function confirmAction(reason: string): Promise<void> {
+  if (!pendingAction.value) return;
+  const { kind, user } = pendingAction.value;
+  actionLoading.value = true;
+  actionError.value = '';
   message.value = '';
+
   try {
-    await action();
-    message.value = success;
+    if (kind === 'lock') {
+      await api.lockUser(user.id);
+      message.value = 'Compte verrouillé.';
+    } else if (kind === 'unlock') {
+      await api.unlockUser(user.id);
+      message.value = 'Compte déverrouillé.';
+    } else if (kind === 'delete') {
+      await api.deleteUser(user.id, reason);
+      message.value = 'Utilisateur supprimé.';
+    } else {
+      const result = await api.resetUserPassword(user.id);
+      temporaryPassword.value = {
+        username: user.username,
+        password: result.temporaryPassword,
+      };
+      message.value = 'Mot de passe réinitialisé.';
+    }
+
+    pendingAction.value = null;
     await load();
   } catch (caught) {
-    error.value = caught instanceof Error ? caught.message : 'Opération impossible';
+    actionError.value = caught instanceof Error ? caught.message : 'Opération impossible';
+  } finally {
+    actionLoading.value = false;
   }
 }
 
@@ -95,9 +192,9 @@ onMounted(load);
         <h1>Utilisateurs</h1>
         <p>Comptes administrateurs, émetteurs et vérificateurs.</p>
       </div>
-      <BaseButton @click="showForm = !showForm">
-        <AppIcon :name="showForm ? 'close' : 'plus'" :size="17" />
-        {{ showForm ? 'Fermer le formulaire' : 'Créer un utilisateur' }}
+      <BaseButton @click="openCreate">
+        <AppIcon name="plus" :size="17" />
+        Créer un utilisateur
       </BaseButton>
     </div>
 
@@ -140,7 +237,7 @@ onMounted(load);
       </form>
     </search>
 
-    <div class="users-layout" :class="{ 'has-form': showForm }">
+    <div class="users-layout">
       <div class="panel users-panel">
         <div class="table-region" role="region" aria-labelledby="users-table-title" tabindex="0">
           <table class="data-table">
@@ -161,17 +258,7 @@ onMounted(load);
                   <small>{{ user.email }}</small>
                 </th>
                 <td data-label="Rôle">
-                  <select
-                    :value="user.role"
-                    :disabled="user.deleted"
-                    :aria-label="`Rôle pour ${user.username}`"
-                    @change="changeRole(user, $event)"
-                  >
-                    <option value="ADMIN">ADMIN</option>
-                    <option value="ISSUER">ISSUER</option>
-                    <option value="VERIFIER">VERIFIER</option>
-                    <option value="USER">USER</option>
-                  </select>
+                  <span class="role-label">{{ user.role }}</span>
                 </td>
                 <td data-label="État">
                   <span :class="['account-state', user.locked ? 'is-locked' : 'is-active']">
@@ -189,7 +276,15 @@ onMounted(load);
                       v-if="!user.deleted"
                       type="button"
                       class="row-action"
-                      @click="toggleLock(user)"
+                      @click="openEdit(user)"
+                    >
+                      Modifier
+                    </button>
+                    <button
+                      v-if="!user.deleted"
+                      type="button"
+                      class="row-action"
+                      @click="askAction(user.locked ? 'unlock' : 'lock', user)"
                     >
                       {{ user.locked ? 'Déverrouiller' : 'Verrouiller' }}
                     </button>
@@ -197,7 +292,7 @@ onMounted(load);
                       v-if="!user.deleted"
                       type="button"
                       class="row-action"
-                      @click="resetPassword(user)"
+                      @click="askAction('reset', user)"
                     >
                       Réinitialiser
                     </button>
@@ -205,7 +300,7 @@ onMounted(load);
                       v-if="!user.deleted"
                       type="button"
                       class="row-action row-action--danger"
-                      @click="removeUser(user)"
+                      @click="askAction('delete', user)"
                     >
                       Supprimer
                     </button>
@@ -219,63 +314,46 @@ onMounted(load);
           </table>
         </div>
       </div>
-
-      <aside v-if="showForm" class="panel create-user-card" aria-labelledby="new-user-title">
-        <div class="panel-heading">
-          <h2 id="new-user-title">Nouveau compte</h2>
-        </div>
-        <form id="create-user-form" class="stack" @submit.prevent="createUser">
-          <label class="field" for="new-username">
-            <span>Nom d’utilisateur</span>
-            <input
-              id="new-username"
-              v-model="form.username"
-              name="username"
-              autocomplete="off"
-              autocapitalize="none"
-              spellcheck="false"
-              required
-            />
-          </label>
-          <label class="field" for="new-email">
-            <span>Email</span>
-            <input
-              id="new-email"
-              v-model="form.email"
-              name="email"
-              type="email"
-              autocomplete="email"
-              required
-            />
-          </label>
-          <label class="field" for="new-password">
-            <span>Mot de passe initial</span>
-            <input
-              id="new-password"
-              v-model="form.password"
-              name="password"
-              type="password"
-              autocomplete="new-password"
-              minlength="12"
-              required
-            />
-          </label>
-          <label class="field" for="new-role">
-            <span>Rôle</span>
-            <select id="new-role" v-model="form.role" name="role">
-              <option value="ADMIN">Administrateur</option>
-              <option value="ISSUER">Émetteur</option>
-              <option value="VERIFIER">Vérificateur</option>
-              <option value="USER">Utilisateur</option>
-            </select>
-          </label>
-          <BaseButton type="submit">
-            <AppIcon name="plus" :size="17" />
-            Créer
-          </BaseButton>
-        </form>
-      </aside>
     </div>
+
+    <UserFormDialog
+      v-if="userFormMode"
+      :mode="userFormMode"
+      :user="selectedUser"
+      :loading="formLoading"
+      :error="formError"
+      @close="closeUserForm"
+      @submit="saveUser"
+    />
+
+    <ConfirmActionDialog
+      v-if="pendingAction"
+      :title="actionTitle"
+      :description="actionDescription"
+      :confirm-label="actionConfirmLabel"
+      :confirm-icon="actionConfirmIcon"
+      :confirm-variant="actionIsDanger ? 'danger' : 'primary'"
+      :show-reason="actionRequiresReason"
+      :reason-required="actionRequiresReason"
+      reason-label="Motif de suppression"
+      reason-placeholder="ex. Départ de l’agent ou retrait du compte"
+      :note="
+        actionRequiresReason
+          ? 'Cette opération est journalisée. Un motif administratif est obligatoire.'
+          : ''
+      "
+      :error="actionError"
+      :loading="actionLoading"
+      @close="closeAction"
+      @confirm="confirmAction"
+    />
+
+    <TemporaryPasswordDialog
+      v-if="temporaryPassword"
+      :username="temporaryPassword.username"
+      :password="temporaryPassword.password"
+      @close="temporaryPassword = null"
+    />
   </section>
 </template>
 
@@ -292,10 +370,6 @@ onMounted(load);
   grid-template-columns: minmax(0, 1fr);
 }
 
-.users-layout.has-form {
-  grid-template-columns: minmax(0, 2.3fr) minmax(18rem, 1fr);
-}
-
 .users-panel {
   overflow: hidden;
   padding: 0;
@@ -304,12 +378,6 @@ onMounted(load);
 .users-panel .table-region {
   border: 0;
   border-radius: var(--radius-lg);
-}
-
-.data-table select {
-  min-inline-size: 7.5rem;
-  min-block-size: 36px;
-  padding-block: 0.25rem;
 }
 
 .account-state {
@@ -330,22 +398,10 @@ onMounted(load);
   justify-content: flex-start;
 }
 
-.create-user-card {
-  position: sticky;
-  inset-block-start: 1.5rem;
-}
-
-.create-user-card .panel-heading h2 {
-  font-size: 1.125rem;
-}
-
-@media (max-width: 1100px) {
-  .users-layout.has-form {
-    grid-template-columns: 1fr;
-  }
-
-  .create-user-card {
-    position: static;
-  }
+.role-label {
+  color: var(--color-secondary);
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 0.75rem;
+  font-weight: 600;
 }
 </style>

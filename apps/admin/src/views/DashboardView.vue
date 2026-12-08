@@ -7,6 +7,7 @@ import {
   StatusBadge,
   formatDateOnly,
 } from '@diplome/ui';
+import ConfirmActionDialog from '../components/ConfirmActionDialog.vue';
 import { api } from '../services/api';
 
 const stats = ref<DiplomeStats | null>(null);
@@ -14,6 +15,8 @@ const recent = ref<DiplomeListItem[]>([]);
 const error = ref('');
 const message = ref('');
 const loading = ref(false);
+const showSignPending = ref(false);
+const signPendingError = ref('');
 
 const cards = computed(() => [
   {
@@ -60,12 +63,15 @@ async function signPending(): Promise<void> {
   loading.value = true;
   message.value = '';
   error.value = '';
+  signPendingError.value = '';
   try {
     const result = await api.signPending();
     message.value = `${result.signed} diplôme(s) signé(s).`;
+    showSignPending.value = false;
     await load();
   } catch (caught) {
-    error.value = caught instanceof Error ? caught.message : 'Signature impossible';
+    signPendingError.value =
+      caught instanceof Error ? caught.message : 'Signature impossible';
   } finally {
     loading.value = false;
   }
@@ -86,7 +92,7 @@ onMounted(load);
           <AppIcon name="refresh" :size="17" />
           Actualiser
         </BaseButton>
-        <BaseButton :disabled="loading" @click="signPending">
+        <BaseButton :disabled="loading" @click="showSignPending = true">
           <AppIcon name="signature" :size="17" />
           {{ loading ? 'Signature…' : 'Signer les brouillons' }}
         </BaseButton>
@@ -231,6 +237,19 @@ onMounted(load);
         </article>
       </aside>
     </div>
+
+    <ConfirmActionDialog
+      v-if="showSignPending"
+      title="Signer les brouillons en attente"
+      description="Tous les diplômes prêts à être signés recevront une signature et un QR code."
+      confirm-label="Signer les brouillons"
+      confirm-icon="signature"
+      :show-reason="false"
+      :error="signPendingError"
+      :loading="loading"
+      @close="showSignPending = false"
+      @confirm="signPending"
+    />
   </section>
 </template>
 

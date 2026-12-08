@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import type {
+  DiplomeDetail,
   DiplomeListItem,
   DocumentStatus,
   ImportResult,
@@ -13,8 +15,13 @@ import {
   StatusBadge,
   formatDateOnly,
 } from '@diplome/ui';
+import ConfirmActionDialog from '../components/ConfirmActionDialog.vue';
+import DiplomaFormDialog from '../components/DiplomaFormDialog.vue';
+import ImportDiplomasDialog from '../components/ImportDiplomasDialog.vue';
 import { api } from '../services/api';
 
+const route = useRoute();
+const router = useRouter();
 const filters = reactive({
   q: '',
   status: '' as DocumentStatus | '',
@@ -24,8 +31,32 @@ const filters = reactive({
 const page = ref<PageResponse<DiplomeListItem> | null>(null);
 const loading = ref(false);
 const error = ref('');
+const message = ref('');
 const importResult = ref<ImportResult | null>(null);
-const fileInput = ref<HTMLInputElement | null>(null);
+const showImport = ref(false);
+const showCreate = ref(route.query.nouveau === '1');
+const editingDiploma = ref<DiplomeDetail | null>(null);
+const pendingDelete = ref<DiplomeListItem | null>(null);
+const deleteLoading = ref(false);
+const deleteError = ref('');
+
+const deleteTitle = computed(() =>
+  pendingDelete.value
+    ? `Supprimer le diplôme ${pendingDelete.value.numero}`
+    : 'Supprimer le diplôme',
+);
+const deleteDescription = computed(() =>
+  pendingDelete.value
+    ? `Cette action archive le brouillon de ${pendingDelete.value.nom}. Il ne sera plus proposé dans les listes courantes.`
+    : 'Cette action archive le diplôme sélectionné.',
+);
+
+watch(
+  () => route.query.nouveau,
+  (value) => {
+    showCreate.value = value === '1';
+  },
+);
 
 async function load(pageNumber = 0): Promise<void> {
   loading.value = true;
@@ -47,19 +78,10 @@ async function load(pageNumber = 0): Promise<void> {
   }
 }
 
-async function importCsv(event: Event): Promise<void> {
-  const input = event.target as HTMLInputElement;
-  const file = input.files?.[0];
-  if (!file) return;
-  error.value = '';
-  try {
-    importResult.value = await api.importCsv(file);
-    await load();
-  } catch (caught) {
-    error.value = caught instanceof Error ? caught.message : 'Import impossible';
-  } finally {
-    input.value = '';
-  }
+async function handleImported(result: ImportResult): Promise<void> {
+  importResult.value = result;
+  showImport.value = false;
+  await load();
 }
 
 async function downloadArchive(): Promise<void> {
@@ -71,14 +93,63 @@ async function downloadArchive(): Promise<void> {
   }
 }
 
-async function removeDiploma(item: DiplomeListItem): Promise<void> {
-  const reason = prompt(`Motif de suppression de ${item.numero} ?`, 'Saisie administrative erronée');
-  if (reason === null) return;
+function openCreate(): void {
+  editingDiploma.value = null;
+  if (route.query.nouveau !== '1') {
+    void router.push({ path: '/diplomes', query: { ...route.query, nouveau: '1' } });
+  }
+  showCreate.value = true;
+}
+
+function closeCreate(): void {
+  showCreate.value = false;
+  if (route.query.nouveau === '1') {
+    void router.replace({ path: '/diplomes' });
+  }
+}
+
+async function openEdit(item: DiplomeListItem): Promise<void> {
+  error.value = '';
   try {
-    await api.deleteDiploma(item.id, reason);
+    editingDiploma.value = await api.getDiploma(item.id);
+  } catch (caught) {
+    error.value =
+      caught instanceof Error ? caught.message : 'Chargement du diplôme impossible';
+  }
+}
+
+async function handleDiplomaSaved(diploma: DiplomeDetail): Promise<void> {
+  const wasEditing = Boolean(editingDiploma.value);
+  editingDiploma.value = null;
+  showCreate.value = false;
+  if (wasEditing) {
+    message.value = 'Diplôme modifié.';
+    await load(page.value?.page ?? 0);
+  } else {
+    await router.push(`/diplomes/${diploma.id}`);
+  }
+}
+
+function askDelete(item: DiplomeListItem): void {
+  pendingDelete.value = item;
+  deleteError.value = '';
+}
+
+async function confirmDelete(reason: string): Promise<void> {
+  if (!pendingDelete.value) return;
+  deleteLoading.value = true;
+  deleteError.value = '';
+  message.value = '';
+  try {
+    await api.deleteDiploma(pendingDelete.value.id, reason);
+    pendingDelete.value = null;
+    message.value = 'Diplôme supprimé.';
     await load(page.value?.page ?? 0);
   } catch (caught) {
-    error.value = caught instanceof Error ? caught.message : 'Suppression impossible';
+    deleteError.value =
+      caught instanceof Error ? caught.message : 'Suppression impossible';
+  } finally {
+    deleteLoading.value = false;
   }
 }
 
@@ -93,7 +164,7 @@ onMounted(() => load());
         <p>Recherche, signature, QR et cycle de vie des diplômes.</p>
       </div>
       <div class="actions">
-        <BaseButton variant="secondary" @click="fileInput?.click()">
+        <BaseButton variant="secondary" @click="showImport = true">
           <AppIcon name="upload" :size="17" />
           Importer CSV
         </BaseButton>
@@ -101,24 +172,20 @@ onMounted(() => load());
           <AppIcon name="download" :size="17" />
           Télécharger les QR
         </BaseButton>
-        <RouterLink class="primary-link" to="/diplomes/nouveau">
+        <BaseButton @click="openCreate">
           <AppIcon name="plus" :size="17" />
           Nouveau diplôme
-        </RouterLink>
-        <input
-          ref="fileInput"
-          class="visually-hidden"
-          type="file"
-          accept=".csv,text/csv"
-          aria-label="Sélectionner un fichier CSV à importer"
-          @change="importCsv"
-        />
+        </BaseButton>
       </div>
     </div>
 
     <p v-if="error" class="error" role="alert">
       <AppIcon name="alert" :size="18" />
       <span>{{ error }}</span>
+    </p>
+    <p v-if="message" class="success" role="status">
+      <AppIcon name="check" :size="18" />
+      <span>{{ message }}</span>
     </p>
     <p v-if="importResult" class="success" role="status">
       <AppIcon name="check" :size="18" />
@@ -232,8 +299,16 @@ onMounted(() => load());
                   <button
                     v-if="!item.signed && !item.deleted"
                     type="button"
+                    class="row-action"
+                    @click="openEdit(item)"
+                  >
+                    Modifier
+                  </button>
+                  <button
+                    v-if="!item.signed && !item.deleted"
+                    type="button"
                     class="row-action row-action--danger"
-                    @click="removeDiploma(item)"
+                    @click="askDelete(item)"
                   >
                     Supprimer
                   </button>
@@ -270,6 +345,44 @@ onMounted(() => load());
         </div>
       </div>
     </div>
+
+    <ImportDiplomasDialog
+      v-if="showImport"
+      @close="showImport = false"
+      @imported="handleImported"
+    />
+
+    <DiplomaFormDialog
+      v-if="showCreate"
+      :diploma="editingDiploma"
+      @close="closeCreate"
+      @saved="handleDiplomaSaved"
+    />
+
+    <DiplomaFormDialog
+      v-if="editingDiploma"
+      :diploma="editingDiploma"
+      @close="editingDiploma = null"
+      @saved="handleDiplomaSaved"
+    />
+
+    <ConfirmActionDialog
+      v-if="pendingDelete"
+      :title="deleteTitle"
+      :description="deleteDescription"
+      confirm-label="Supprimer le diplôme"
+      confirm-icon="trash"
+      confirm-variant="danger"
+      show-reason
+      reason-required
+      reason-label="Motif de suppression"
+      reason-placeholder="ex. Saisie administrative erronée"
+      note="Cette opération est journalisée. Un motif administratif est obligatoire."
+      :error="deleteError"
+      :loading="deleteLoading"
+      @close="pendingDelete = null"
+      @confirm="confirmDelete"
+    />
   </section>
 </template>
 
@@ -277,26 +390,6 @@ onMounted(() => load());
 .diplomas-page {
   display: grid;
   gap: 1.5rem;
-}
-
-.primary-link {
-  align-items: center;
-  background: var(--color-primary);
-  border: 1px solid var(--color-primary);
-  border-radius: var(--radius-md);
-  color: #fff;
-  display: inline-flex;
-  font-size: 0.875rem;
-  font-weight: 600;
-  gap: 0.5rem;
-  justify-content: center;
-  min-block-size: 44px;
-  padding: 0.65rem 1rem;
-  text-decoration: none;
-}
-
-.primary-link:hover {
-  background: var(--color-secondary);
 }
 
 .search-actions {

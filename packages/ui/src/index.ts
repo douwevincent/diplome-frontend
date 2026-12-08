@@ -1,6 +1,7 @@
 export { default as AppIcon } from './AppIcon.vue';
 export type { AppIconName } from './AppIcon.vue';
 export { default as BaseButton } from './BaseButton.vue';
+export { default as BaseDialog } from './BaseDialog.vue';
 export { default as StatusBadge } from './StatusBadge.vue';
 
 export function formatDate(value?: string | null): string {

@@ -24,7 +24,6 @@ const isPublic = computed(() => Boolean(route.meta.public));
 const breadcrumbItems = computed(() => {
   if (route.path === '/') return ['Administration', 'Tableau de bord'];
   if (route.path === '/diplomes') return ['Administration', 'Diplômes'];
-  if (route.path === '/diplomes/nouveau') return ['Administration', 'Nouveau diplôme'];
   if (route.path.startsWith('/diplomes/')) return ['Administration', 'Diplômes', 'Détail'];
   if (route.path === '/utilisateurs') return ['Administration', 'Utilisateurs'];
   if (route.path === '/etudiants') return ['Administration', 'Étudiants'];
