@@ -202,6 +202,19 @@ export interface ReferenceResource {
   deletionReason?: string | null;
 }
 
+export type EditableReferenceKind = 'departements' | 'specialites' | 'types-diplomes';
+export type ReferenceKind = EditableReferenceKind | 'parcours';
+
+export type DepartementRequest = components['schemas']['DepartementRequest'];
+export type SpecialiteRequest = components['schemas']['SpecialiteRequest'];
+export type TypeDiplomeRequest = components['schemas']['TypeDiplomeRequest'];
+
+export interface ReferencePayloadByKind {
+  departements: DepartementRequest;
+  specialites: SpecialiteRequest;
+  'types-diplomes': TypeDiplomeRequest;
+}
+
 export interface CreateUserPayload {
   username: string;
   email: string;
@@ -414,12 +427,31 @@ export class DiplomeApiClient {
     });
   }
 
-  listReference(kind: 'departements' | 'specialites' | 'types-diplomes' | 'parcours', includeDeleted = false) {
+  listReference(kind: ReferenceKind, includeDeleted = false) {
     return this.request<ReferenceResource[]>(`/${kind}`, { query: { includeDeleted } });
   }
 
+  createReference<K extends EditableReferenceKind>(
+    kind: K,
+    payload: ReferencePayloadByKind[K],
+  ): Promise<ReferenceResource> {
+    return this.request(`/${kind}`, { method: 'POST', body: payload });
+  }
+
+  updateReference<K extends EditableReferenceKind>(
+    kind: K,
+    id: number,
+    payload: ReferencePayloadByKind[K],
+  ): Promise<ReferenceResource> {
+    return this.request(`/${kind}/${id}`, { method: 'PUT', body: payload });
+  }
+
+  restoreReference(kind: ReferenceKind, id: number): Promise<ReferenceResource> {
+    return this.request(`/${kind}/${id}/restore`, { method: 'POST' });
+  }
+
   deleteReference(
-    kind: 'departements' | 'specialites' | 'types-diplomes' | 'parcours',
+    kind: ReferenceKind,
     id: number,
     reason?: string,
   ): Promise<void> {

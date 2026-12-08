@@ -92,4 +92,61 @@ describe('DiplomeApiClient', () => {
       'Bien / Second Class Hons. Lower Division',
     );
   });
+
+  it('creates, updates and restores reference data with the expected payloads', async () => {
+    const fetchMock = vi.fn().mockImplementation(() =>
+      Promise.resolve(
+        new Response(JSON.stringify({ id: 1, label: 'Référentiel' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('window', { location: { origin: 'https://example.test' } });
+
+    const client = new DiplomeApiClient();
+    await client.createReference('departements', {
+      code: 'INFO',
+      intitule: 'Informatique et Télécommunications',
+    });
+    await client.updateReference('specialites', 3, {
+      code: 'GI',
+      intitule: 'Génie informatique',
+    });
+    await client.updateReference('types-diplomes', 4, {
+      code: 'ING',
+      description: 'Ingénieur de conception',
+    });
+    await client.restoreReference('types-diplomes', 4);
+
+    const [createUrl, createOptions] = fetchMock.mock.calls[0]!;
+    expect(String(createUrl)).toBe('https://example.test/api/departements');
+    expect(createOptions.method).toBe('POST');
+    expect(JSON.parse(createOptions.body as string)).toEqual({
+      code: 'INFO',
+      intitule: 'Informatique et Télécommunications',
+    });
+
+    const [updateUrl, updateOptions] = fetchMock.mock.calls[1]!;
+    expect(String(updateUrl)).toBe('https://example.test/api/specialites/3');
+    expect(updateOptions.method).toBe('PUT');
+    expect(JSON.parse(updateOptions.body as string)).toEqual({
+      code: 'GI',
+      intitule: 'Génie informatique',
+    });
+
+    const [typeUrl, typeOptions] = fetchMock.mock.calls[2]!;
+    expect(String(typeUrl)).toBe('https://example.test/api/types-diplomes/4');
+    expect(typeOptions.method).toBe('PUT');
+    expect(JSON.parse(typeOptions.body as string)).toEqual({
+      code: 'ING',
+      description: 'Ingénieur de conception',
+    });
+
+    const [restoreUrl, restoreOptions] = fetchMock.mock.calls[3]!;
+    expect(String(restoreUrl)).toBe('https://example.test/api/types-diplomes/4/restore');
+    expect(restoreOptions.method).toBe('POST');
+    expect(restoreOptions.body).toBeUndefined();
+  });
 });

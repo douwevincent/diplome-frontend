@@ -136,6 +136,11 @@ const references = [
 async function mockAdminApi(
   page: import('@playwright/test').Page,
   onCreate?: (payload: Record<string, unknown>) => void,
+  onReferenceMutation?: (mutation: {
+    method: string;
+    path: string;
+    payload: Record<string, unknown> | null;
+  }) => void,
 ): Promise<void> {
   await page.route('**/api/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
@@ -186,6 +191,30 @@ async function mockAdminApi(
     }
     if (path === '/api/admin/utilisateurs') return route.fulfill({ json: users });
     if (path === '/api/etudiants') return route.fulfill({ json: students });
+    if (
+      route.request().method() !== 'GET' &&
+      /^\/api\/(departements|specialites|types-diplomes)(?:\/\d+)?(?:\/restore)?$/.test(path)
+    ) {
+      const rawBody = route.request().postData();
+      const payload = rawBody ? (JSON.parse(rawBody) as Record<string, unknown>) : null;
+      onReferenceMutation?.({
+        method: route.request().method(),
+        path,
+        payload,
+      });
+      if (route.request().method() === 'DELETE') {
+        return route.fulfill({ status: 204 });
+      }
+      return route.fulfill({
+        status: route.request().method() === 'POST' && !path.endsWith('/restore') ? 201 : 200,
+        json: {
+          id: 3,
+          code: payload?.code ?? 'REST',
+          label: payload?.intitule ?? payload?.description ?? 'Référentiel restauré',
+          deleted: false,
+        },
+      });
+    }
     if (
       path === '/api/departements' ||
       path === '/api/specialites' ||
@@ -249,6 +278,82 @@ test('renders the converted administration routes without page overflow', async 
       )
       .toBe(true);
   }
+});
+
+test('creates, edits and deletes reference data through the administrative forms', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem('diplome.admin.token', 'test-token');
+    sessionStorage.setItem('diplome.admin.username', 'hamadou.bello');
+  });
+  const referenceMutations: Array<{
+    method: string;
+    path: string;
+    payload: Record<string, unknown> | null;
+  }> = [];
+  await mockAdminApi(page, undefined, (mutation) => referenceMutations.push(mutation));
+
+  await page.goto('/admin/referentiels');
+
+  const departmentCard = page
+    .locator('.reference-card')
+    .filter({ has: page.getByRole('heading', { name: 'Départements', exact: true }) });
+  await departmentCard.getByRole('button', { name: 'Ajouter' }).click();
+  await expect(page.getByRole('heading', { name: 'Nouveau département' })).toBeVisible();
+  await page.getByLabel('Code').fill('MATH');
+  await page.getByLabel('Intitulé').fill('Mathématiques et Informatique');
+  await page.getByRole('button', { name: 'Créer', exact: true }).click();
+  await expect(page.getByText('Référentiel créé.')).toBeVisible();
+
+  const specialtyCard = page
+    .locator('.reference-card')
+    .filter({ has: page.getByRole('heading', { name: 'Spécialités', exact: true }) });
+  await specialtyCard.getByRole('button', { name: 'Modifier' }).first().click();
+  await expect(page.getByRole('heading', { name: 'Modifier la spécialité' })).toBeVisible();
+  await page.getByLabel('Code').fill('GCI');
+  await page.getByLabel('Intitulé').fill('Génie civil industriel');
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page.getByText('Référentiel modifié.')).toBeVisible();
+
+  const typeCard = page
+    .locator('.reference-card')
+    .filter({ has: page.getByRole('heading', { name: 'Types de diplômes', exact: true }) });
+  await typeCard.getByRole('button', { name: 'Ajouter' }).click();
+  await expect(page.getByRole('heading', { name: 'Nouveau type de diplôme' })).toBeVisible();
+  await page.getByLabel('Code').fill('LIC');
+  await page.getByLabel('Description').fill('Licence professionnelle');
+  await page.getByRole('button', { name: 'Créer', exact: true }).click();
+  await expect(page.getByText('Référentiel créé.')).toBeVisible();
+
+  page.once('dialog', (dialog) => dialog.accept('Référentiel de test'));
+  await departmentCard.getByRole('button', { name: 'Supprimer' }).first().click();
+
+  await expect
+    .poll(() => referenceMutations.length)
+    .toBe(4);
+  expect(referenceMutations).toEqual([
+    {
+      method: 'POST',
+      path: '/api/departements',
+      payload: { code: 'MATH', intitule: 'Mathématiques et Informatique' },
+    },
+    {
+      method: 'PUT',
+      path: '/api/specialites/1',
+      payload: { code: 'GCI', intitule: 'Génie civil industriel' },
+    },
+    {
+      method: 'POST',
+      path: '/api/types-diplomes',
+      payload: { code: 'LIC', description: 'Licence professionnelle' },
+    },
+    {
+      method: 'DELETE',
+      path: '/api/departements/1',
+      payload: null,
+    },
+  ]);
 });
 
 test('submits the canonical mention selected from the API options', async ({ page }) => {

@@ -1,15 +1,37 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue';
-import type { Etudiant, PageResponse, ReferenceResource } from '@diplome/api-client';
+import { computed, onMounted, reactive, ref } from 'vue';
+import type {
+  EditableReferenceKind,
+  Etudiant,
+  PageResponse,
+  ReferenceKind,
+  ReferenceResource,
+} from '@diplome/api-client';
 import { AppIcon, BaseButton, formatDateOnly } from '@diplome/ui';
 import { api } from '../services/api';
 
-type ReferenceKind = 'departements' | 'specialites' | 'types-diplomes' | 'parcours';
+interface ReferenceSection {
+  kind: ReferenceKind;
+  title: string;
+  singular: string;
+  article: 'le' | 'la';
+  description: string;
+  labelKey: 'intitule' | 'description';
+}
+
+interface ReferenceEditor {
+  kind: EditableReferenceKind;
+  id: number | null;
+  code: string;
+  label: string;
+}
 
 const includeDeleted = ref(false);
 const query = ref('');
 const error = ref('');
 const message = ref('');
+const showEditor = ref(false);
+const saving = ref(false);
 const references = reactive<Record<ReferenceKind, ReferenceResource[]>>({
   departements: [],
   specialites: [],
@@ -17,13 +39,90 @@ const references = reactive<Record<ReferenceKind, ReferenceResource[]>>({
   parcours: [],
 });
 const students = ref<PageResponse<Etudiant> | null>(null);
+const editor = reactive<ReferenceEditor>({
+  kind: 'departements',
+  id: null,
+  code: '',
+  label: '',
+});
 
-const sections: Array<{ kind: ReferenceKind; title: string }> = [
-  { kind: 'departements', title: 'Départements' },
-  { kind: 'specialites', title: 'Spécialités' },
-  { kind: 'types-diplomes', title: 'Types de diplômes' },
-  { kind: 'parcours', title: 'Parcours' },
+const sections: ReferenceSection[] = [
+  {
+    kind: 'departements',
+    title: 'Départements',
+    singular: 'département',
+    article: 'le',
+    description: 'Unités académiques auxquelles sont rattachés les parcours.',
+    labelKey: 'intitule',
+  },
+  {
+    kind: 'specialites',
+    title: 'Spécialités',
+    singular: 'spécialité',
+    article: 'la',
+    description: 'Filières et spécialités proposées par l’établissement.',
+    labelKey: 'intitule',
+  },
+  {
+    kind: 'types-diplomes',
+    title: 'Types de diplômes',
+    singular: 'type de diplôme',
+    article: 'le',
+    description: 'Catégories de diplômes pouvant être délivrés.',
+    labelKey: 'description',
+  },
+  {
+    kind: 'parcours',
+    title: 'Parcours',
+    singular: 'parcours',
+    article: 'le',
+    description: 'Association entre un département et une spécialité.',
+    labelKey: 'intitule',
+  },
 ];
+
+const activeSection = computed(
+  () =>
+    sections.find((section) => section.kind === editor.kind) ??
+    sections[0]!,
+);
+const editorTitle = computed(() =>
+  editor.id === null
+    ? `${activeSection.value.article === 'la' ? 'Nouvelle' : 'Nouveau'} ${
+        activeSection.value.singular
+      }`
+    : `Modifier ${activeSection.value.article} ${activeSection.value.singular}`,
+);
+const editorLabel = computed(() =>
+  activeSection.value.labelKey === 'description' ? 'Description' : 'Intitulé',
+);
+
+function isEditableKind(kind: ReferenceKind): kind is EditableReferenceKind {
+  return kind !== 'parcours';
+}
+
+function openCreate(kind: ReferenceKind): void {
+  if (!isEditableKind(kind)) return;
+  Object.assign(editor, { kind, id: null, code: '', label: '' });
+  showEditor.value = true;
+  error.value = '';
+}
+
+function openEdit(kind: ReferenceKind, item: ReferenceResource): void {
+  if (!isEditableKind(kind)) return;
+  Object.assign(editor, {
+    kind,
+    id: item.id,
+    code: item.code ?? '',
+    label: item.label,
+  });
+  showEditor.value = true;
+  error.value = '';
+}
+
+function closeEditor(): void {
+  showEditor.value = false;
+}
 
 async function load(): Promise<void> {
   error.value = '';
@@ -45,10 +144,50 @@ async function load(): Promise<void> {
   }
 }
 
+async function saveReference(): Promise<void> {
+  const code = editor.code.trim();
+  const label = editor.label.trim();
+  if (!code || !label) {
+    error.value = 'Le code et le libellé sont obligatoires.';
+    return;
+  }
+
+  saving.value = true;
+  error.value = '';
+  message.value = '';
+  try {
+    if (editor.kind === 'departements') {
+      const payload = { code, intitule: label };
+      if (editor.id === null) await api.createReference('departements', payload);
+      else await api.updateReference('departements', editor.id, payload);
+    } else if (editor.kind === 'specialites') {
+      const payload = { code, intitule: label };
+      if (editor.id === null) await api.createReference('specialites', payload);
+      else await api.updateReference('specialites', editor.id, payload);
+    } else {
+      const payload = { code, description: label };
+      if (editor.id === null) await api.createReference('types-diplomes', payload);
+      else await api.updateReference('types-diplomes', editor.id, payload);
+    }
+
+    message.value = `Référentiel ${editor.id === null ? 'créé' : 'modifié'}.`;
+    showEditor.value = false;
+    await load();
+  } catch (caught) {
+    error.value = caught instanceof Error ? caught.message : 'Enregistrement impossible';
+  } finally {
+    saving.value = false;
+  }
+}
+
 async function deleteReference(kind: ReferenceKind, item: ReferenceResource): Promise<void> {
   const reason = prompt(`Motif de suppression de « ${item.label} » ?`, 'Nettoyage du référentiel');
   if (reason === null) return;
   await perform(() => api.deleteReference(kind, item.id, reason), 'Référentiel supprimé.');
+}
+
+async function restoreReference(kind: ReferenceKind, item: ReferenceResource): Promise<void> {
+  await perform(() => api.restoreReference(kind, item.id), 'Référentiel restauré.');
 }
 
 async function deleteStudent(student: Etudiant): Promise<void> {
@@ -57,7 +196,7 @@ async function deleteStudent(student: Etudiant): Promise<void> {
   await perform(() => api.deleteStudent(student.id, reason), 'Étudiant supprimé.');
 }
 
-async function perform(action: () => Promise<void>, success: string): Promise<void> {
+async function perform(action: () => Promise<unknown>, success: string): Promise<void> {
   error.value = '';
   message.value = '';
   try {
@@ -65,7 +204,7 @@ async function perform(action: () => Promise<void>, success: string): Promise<vo
     message.value = success;
     await load();
   } catch (caught) {
-    error.value = caught instanceof Error ? caught.message : 'Suppression impossible';
+    error.value = caught instanceof Error ? caught.message : 'Opération impossible';
   }
 }
 
@@ -77,7 +216,7 @@ onMounted(load);
     <div class="page-header">
       <div>
         <h1>Référentiels et étudiants</h1>
-        <p>Les suppressions sont logiques et refusées si la ressource est utilisée.</p>
+        <p>Gérez les référentiels utilisés dans les diplômes et les parcours.</p>
       </div>
       <BaseButton variant="secondary" @click="load">
         <AppIcon name="refresh" :size="17" />
@@ -124,30 +263,130 @@ onMounted(load);
       </form>
     </search>
 
-    <div class="reference-grid" aria-label="Panneaux de référentiels">
-      <article v-for="section in sections" :key="section.kind" class="panel reference-card">
-        <div class="panel-heading">
-          <h2>{{ section.title }}</h2>
-          <span class="reference-count">{{ references[section.kind].length }}</span>
+    <div class="references-workspace" :class="{ 'has-editor': showEditor }">
+      <div class="reference-grid" aria-label="Panneaux de référentiels">
+        <article v-for="section in sections" :key="section.kind" class="panel reference-card">
+          <div class="panel-heading">
+            <div>
+              <h2>{{ section.title }}</h2>
+              <p class="section-description">{{ section.description }}</p>
+            </div>
+            <div class="reference-heading-actions">
+              <span class="reference-count">{{ references[section.kind].length }}</span>
+              <button
+                v-if="isEditableKind(section.kind)"
+                type="button"
+                class="row-action reference-create-action"
+                @click="openCreate(section.kind)"
+              >
+                <AppIcon name="plus" :size="14" />
+                Ajouter
+              </button>
+            </div>
+          </div>
+          <ul class="reference-list">
+            <li v-for="item in references[section.kind]" :key="item.id">
+              <div class="reference-item-copy">
+                <span :class="{ 'is-deleted': item.deleted }">
+                  {{ item.label }}
+                  <small v-if="item.deleted">Supprimé</small>
+                </span>
+                <small v-if="item.code" class="reference-code">{{ item.code }}</small>
+                <small v-if="item.deleted && item.deletionReason" class="deletion-reason">
+                  {{ item.deletionReason }}
+                </small>
+              </div>
+              <div class="reference-actions">
+                <button
+                  v-if="!item.deleted && isEditableKind(section.kind)"
+                  type="button"
+                  class="text-action"
+                  @click="openEdit(section.kind, item)"
+                >
+                  Modifier
+                </button>
+                <button
+                  v-if="!item.deleted"
+                  type="button"
+                  class="text-action text-action--danger"
+                  @click="deleteReference(section.kind, item)"
+                >
+                  Supprimer
+                </button>
+                <button
+                  v-if="item.deleted"
+                  type="button"
+                  class="text-action"
+                  @click="restoreReference(section.kind, item)"
+                >
+                  Restaurer
+                </button>
+              </div>
+            </li>
+            <li v-if="!references[section.kind].length" class="muted">Aucune donnée.</li>
+          </ul>
+        </article>
+      </div>
+
+      <aside
+        v-if="showEditor"
+        class="panel reference-editor"
+        aria-labelledby="reference-editor-title"
+      >
+        <div class="panel-heading editor-heading">
+          <div>
+            <span class="editor-eyebrow">{{ activeSection.title }}</span>
+            <h2 id="reference-editor-title">{{ editorTitle }}</h2>
+          </div>
+          <BaseButton variant="ghost" aria-label="Fermer le formulaire" @click="closeEditor">
+            <AppIcon name="close" :size="17" />
+          </BaseButton>
         </div>
-        <ul class="reference-list">
-          <li v-for="item in references[section.kind]" :key="item.id">
-            <span :class="{ 'is-deleted': item.deleted }">
-              {{ item.label }}
-              <small v-if="item.deleted">Supprimé</small>
-            </span>
-            <button
-              v-if="!item.deleted"
-              type="button"
-              class="text-action text-action--danger"
-              @click="deleteReference(section.kind, item)"
-            >
-              Supprimer
-            </button>
-          </li>
-          <li v-if="!references[section.kind].length" class="muted">Aucune donnée.</li>
-        </ul>
-      </article>
+        <form class="stack" @submit.prevent="saveReference">
+          <label class="field" for="reference-code">
+            <span>Code</span>
+            <input
+              id="reference-code"
+              v-model="editor.code"
+              name="code"
+              maxlength="255"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="INFO"
+              required
+              autofocus
+            />
+          </label>
+          <label class="field" for="reference-label">
+            <span>{{ editorLabel }}</span>
+            <input
+              id="reference-label"
+              v-model="editor.label"
+              name="label"
+              maxlength="255"
+              autocomplete="off"
+              :placeholder="
+                editor.kind === 'types-diplomes'
+                  ? 'Ingénieur de conception'
+                  : 'Informatique et Télécommunications'
+              "
+              required
+            />
+          </label>
+          <span class="field-hint">
+            Le code et le libellé sont limités à 255 caractères.
+          </span>
+          <div class="editor-actions">
+            <BaseButton type="submit" :disabled="saving">
+              <AppIcon :name="editor.id === null ? 'plus' : 'check'" :size="17" />
+              {{ saving ? 'Enregistrement…' : editor.id === null ? 'Créer' : 'Enregistrer' }}
+            </BaseButton>
+            <BaseButton variant="secondary" :disabled="saving" @click="closeEditor">
+              Annuler
+            </BaseButton>
+          </div>
+        </form>
+      </aside>
     </div>
 
     <article class="panel students-panel" aria-labelledby="students-title">
@@ -205,14 +444,45 @@ onMounted(load);
   gap: 1.5rem;
 }
 
+.references-workspace {
+  align-items: start;
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.references-workspace.has-editor {
+  grid-template-columns: minmax(0, 2.2fr) minmax(18rem, 1fr);
+}
+
 .reference-grid {
   display: grid;
   gap: 1.5rem;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+.reference-card .panel-heading {
+  align-items: flex-start;
+}
+
 .reference-card .panel-heading h2 {
   font-size: 1.125rem;
+}
+
+.section-description {
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  line-height: 1.45;
+  margin: 0.25rem 0 0;
+  max-inline-size: 34rem;
+}
+
+.reference-heading-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: flex-end;
 }
 
 .reference-count {
@@ -228,6 +498,10 @@ onMounted(load);
   min-inline-size: 28px;
 }
 
+.reference-create-action {
+  gap: 0.3rem;
+}
+
 .reference-list {
   display: grid;
   gap: 0;
@@ -237,32 +511,91 @@ onMounted(load);
 }
 
 .reference-list li {
-  align-items: center;
+  align-items: start;
   border-block-end: 1px solid var(--color-outline);
-  display: flex;
+  display: grid;
   gap: 1rem;
-  justify-content: space-between;
+  grid-template-columns: minmax(0, 1fr) auto;
   min-block-size: 48px;
+  padding-block: 0.65rem;
 }
 
 .reference-list li:last-child {
   border-block-end: 0;
 }
 
-.reference-list span {
+.reference-item-copy {
+  display: grid;
+  gap: 0.15rem;
   min-inline-size: 0;
 }
 
-.reference-list small,
-.is-deleted small {
-  color: var(--color-error);
+.reference-list small {
   display: block;
   font-size: 0.7rem;
+  line-height: 1.35;
+}
+
+.reference-code {
+  color: var(--color-muted);
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+}
+
+.is-deleted small {
+  color: var(--color-error);
 }
 
 .is-deleted {
   color: var(--color-muted);
   text-decoration: line-through;
+}
+
+.deletion-reason {
+  color: var(--color-error);
+  max-inline-size: 32rem;
+}
+
+.reference-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.8rem;
+  justify-content: flex-end;
+}
+
+.reference-editor {
+  position: sticky;
+  inset-block-start: 1.5rem;
+}
+
+.editor-heading {
+  align-items: flex-start;
+}
+
+.editor-heading > div {
+  min-inline-size: 0;
+}
+
+.editor-heading h2 {
+  font-size: 1.125rem;
+}
+
+.editor-eyebrow {
+  color: var(--color-secondary);
+  display: block;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  margin-block-end: 0.25rem;
+  text-transform: uppercase;
+}
+
+.editor-actions {
+  border-block-start: 1px solid var(--color-outline);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding-block-start: 1rem;
 }
 
 .students-panel {
@@ -280,9 +613,29 @@ onMounted(load);
   border-radius: 0;
 }
 
+@media (max-width: 1180px) {
+  .references-workspace.has-editor {
+    grid-template-columns: 1fr;
+  }
+
+  .reference-editor {
+    position: static;
+  }
+}
+
 @media (max-width: 900px) {
   .reference-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 700px) {
+  .reference-list li {
+    grid-template-columns: 1fr;
+  }
+
+  .reference-actions {
+    justify-content: flex-start;
   }
 }
 </style>
