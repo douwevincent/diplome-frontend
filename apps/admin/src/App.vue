@@ -14,7 +14,6 @@ const closeButton = ref<HTMLButtonElement | null>(null);
 const navigation: Array<{ label: string; to: string; icon: AppIconName }> = [
   { label: 'Tableau de bord', to: '/', icon: 'dashboard' },
   { label: 'Diplômes', to: '/diplomes', icon: 'diplomas' },
-  { label: 'Nouveau diplôme', to: '/diplomes/nouveau', icon: 'plus' },
   { label: 'Utilisateurs', to: '/utilisateurs', icon: 'users' },
   { label: 'Référentiels', to: '/referentiels', icon: 'book' },
   { label: 'Étudiants', to: '/etudiants', icon: 'students' },
