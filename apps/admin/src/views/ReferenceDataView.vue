@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
 import type {
-  EditableReferenceKind,
   Etudiant,
   PageResponse,
   ReferenceKind,
@@ -20,10 +19,13 @@ interface ReferenceSection {
 }
 
 interface ReferenceEditor {
-  kind: EditableReferenceKind;
+  kind: ReferenceKind;
   id: number | null;
   code: string;
   label: string;
+  departementId: string;
+  specialiteId: string;
+  typeDiplomeId: string;
 }
 
 const includeDeleted = ref(false);
@@ -44,6 +46,9 @@ const editor = reactive<ReferenceEditor>({
   id: null,
   code: '',
   label: '',
+  departementId: '',
+  specialiteId: '',
+  typeDiplomeId: '',
 });
 
 const sections: ReferenceSection[] = [
@@ -60,7 +65,7 @@ const sections: ReferenceSection[] = [
     title: 'Spécialités',
     singular: 'spécialité',
     article: 'la',
-    description: 'Filières et spécialités proposées par l’établissement.',
+    description: 'Filières proposées par l’établissement, rattachées à un département.',
     labelKey: 'intitule',
   },
   {
@@ -76,7 +81,7 @@ const sections: ReferenceSection[] = [
     title: 'Parcours',
     singular: 'parcours',
     article: 'le',
-    description: 'Association entre un département et une spécialité.',
+    description: 'Association entre une spécialité et un type de diplôme.',
     labelKey: 'intitule',
   },
 ];
@@ -97,24 +102,49 @@ const editorLabel = computed(() =>
   activeSection.value.labelKey === 'description' ? 'Description' : 'Intitulé',
 );
 
-function isEditableKind(kind: ReferenceKind): kind is EditableReferenceKind {
-  return kind !== 'parcours';
+const availableDepartements = computed(() =>
+  references.departements.filter(
+    (item) => !item.deleted || String(item.id) === editor.departementId,
+  ),
+);
+const availableSpecialites = computed(() =>
+  references.specialites.filter(
+    (item) => !item.deleted || String(item.id) === editor.specialiteId,
+  ),
+);
+const availableTypes = computed(() =>
+  references['types-diplomes'].filter(
+    (item) => !item.deleted || String(item.id) === editor.typeDiplomeId,
+  ),
+);
+
+function blankEditor(kind: ReferenceKind): ReferenceEditor {
+  return {
+    kind,
+    id: null,
+    code: '',
+    label: '',
+    departementId: '',
+    specialiteId: '',
+    typeDiplomeId: '',
+  };
 }
 
 function openCreate(kind: ReferenceKind): void {
-  if (!isEditableKind(kind)) return;
-  Object.assign(editor, { kind, id: null, code: '', label: '' });
+  Object.assign(editor, blankEditor(kind));
   showEditor.value = true;
   error.value = '';
 }
 
 function openEdit(kind: ReferenceKind, item: ReferenceResource): void {
-  if (!isEditableKind(kind)) return;
   Object.assign(editor, {
     kind,
     id: item.id,
     code: item.code ?? '',
     label: item.label,
+    departementId: item.departementId ? String(item.departementId) : '',
+    specialiteId: item.specialiteId ? String(item.specialiteId) : '',
+    typeDiplomeId: item.typeDiplomeId ? String(item.typeDiplomeId) : '',
   });
   showEditor.value = true;
   error.value = '';
@@ -147,8 +177,19 @@ async function load(): Promise<void> {
 async function saveReference(): Promise<void> {
   const code = editor.code.trim();
   const label = editor.label.trim();
-  if (!code || !label) {
+
+  if (editor.kind === 'parcours') {
+    const specialiteId = Number(editor.specialiteId);
+    const typeDiplomeId = Number(editor.typeDiplomeId);
+    if (!specialiteId || !typeDiplomeId) {
+      error.value = 'Sélectionnez une spécialité et un type de diplôme.';
+      return;
+    }
+  } else if (!code || !label) {
     error.value = 'Le code et le libellé sont obligatoires.';
+    return;
+  } else if (editor.kind === 'specialites' && !Number(editor.departementId)) {
+    error.value = 'Sélectionnez le département de la spécialité.';
     return;
   }
 
@@ -161,13 +202,24 @@ async function saveReference(): Promise<void> {
       if (editor.id === null) await api.createReference('departements', payload);
       else await api.updateReference('departements', editor.id, payload);
     } else if (editor.kind === 'specialites') {
-      const payload = { code, intitule: label };
+      const payload = {
+        code,
+        intitule: label,
+        departementId: Number(editor.departementId),
+      };
       if (editor.id === null) await api.createReference('specialites', payload);
       else await api.updateReference('specialites', editor.id, payload);
-    } else {
+    } else if (editor.kind === 'types-diplomes') {
       const payload = { code, description: label };
       if (editor.id === null) await api.createReference('types-diplomes', payload);
       else await api.updateReference('types-diplomes', editor.id, payload);
+    } else {
+      const payload = {
+        specialiteId: Number(editor.specialiteId),
+        typeDiplomeId: Number(editor.typeDiplomeId),
+      };
+      if (editor.id === null) await api.createReference('parcours', payload);
+      else await api.updateReference('parcours', editor.id, payload);
     }
 
     message.value = `Référentiel ${editor.id === null ? 'créé' : 'modifié'}.`;
@@ -178,6 +230,24 @@ async function saveReference(): Promise<void> {
   } finally {
     saving.value = false;
   }
+}
+
+function referenceName(kind: ReferenceKind, id: number | null | undefined): string {
+  if (!id) return 'Référentiel supprimé';
+  return references[kind].find((item) => item.id === id)?.label ?? 'Référentiel supprimé';
+}
+
+function referenceContext(kind: ReferenceKind, item: ReferenceResource): string {
+  if (kind === 'specialites' && item.departementId) {
+    return `Département : ${referenceName('departements', item.departementId)}`;
+  }
+  if (kind === 'parcours') {
+    return [
+      referenceName('specialites', item.specialiteId),
+      referenceName('types-diplomes', item.typeDiplomeId),
+    ].join(' · ');
+  }
+  return '';
 }
 
 async function deleteReference(kind: ReferenceKind, item: ReferenceResource): Promise<void> {
@@ -274,7 +344,6 @@ onMounted(load);
             <div class="reference-heading-actions">
               <span class="reference-count">{{ references[section.kind].length }}</span>
               <button
-                v-if="isEditableKind(section.kind)"
                 type="button"
                 class="row-action reference-create-action"
                 @click="openCreate(section.kind)"
@@ -292,13 +361,16 @@ onMounted(load);
                   <small v-if="item.deleted">Supprimé</small>
                 </span>
                 <small v-if="item.code" class="reference-code">{{ item.code }}</small>
+                <small v-if="referenceContext(section.kind, item)" class="reference-context">
+                  {{ referenceContext(section.kind, item) }}
+                </small>
                 <small v-if="item.deleted && item.deletionReason" class="deletion-reason">
                   {{ item.deletionReason }}
                 </small>
               </div>
               <div class="reference-actions">
                 <button
-                  v-if="!item.deleted && isEditableKind(section.kind)"
+                  v-if="!item.deleted"
                   type="button"
                   class="text-action"
                   @click="openEdit(section.kind, item)"
@@ -343,39 +415,104 @@ onMounted(load);
           </BaseButton>
         </div>
         <form class="stack" @submit.prevent="saveReference">
-          <label class="field" for="reference-code">
-            <span>Code</span>
-            <input
-              id="reference-code"
-              v-model="editor.code"
-              name="code"
-              maxlength="255"
-              autocomplete="off"
-              spellcheck="false"
-              placeholder="INFO"
-              required
-              autofocus
-            />
-          </label>
-          <label class="field" for="reference-label">
-            <span>{{ editorLabel }}</span>
-            <input
-              id="reference-label"
-              v-model="editor.label"
-              name="label"
-              maxlength="255"
-              autocomplete="off"
-              :placeholder="
-                editor.kind === 'types-diplomes'
-                  ? 'Ingénieur de conception'
-                  : 'Informatique et Télécommunications'
-              "
-              required
-            />
-          </label>
-          <span class="field-hint">
-            Le code et le libellé sont limités à 255 caractères.
-          </span>
+          <template v-if="editor.kind === 'parcours'">
+            <label class="field" for="parcours-specialite">
+              <span>Spécialité</span>
+              <select
+                id="parcours-specialite"
+                v-model="editor.specialiteId"
+                name="specialiteId"
+                required
+                autofocus
+              >
+                <option value="">— Choisir une spécialité —</option>
+                <option
+                  v-for="specialite in availableSpecialites"
+                  :key="specialite.id"
+                  :value="String(specialite.id)"
+                >
+                  {{ specialite.label }}{{ specialite.code ? ` (${specialite.code})` : '' }}
+                </option>
+              </select>
+            </label>
+            <label class="field" for="parcours-type">
+              <span>Type de diplôme</span>
+              <select
+                id="parcours-type"
+                v-model="editor.typeDiplomeId"
+                name="typeDiplomeId"
+                required
+              >
+                <option value="">— Choisir un type de diplôme —</option>
+                <option
+                  v-for="type in availableTypes"
+                  :key="type.id"
+                  :value="String(type.id)"
+                >
+                  {{ type.label }}{{ type.code ? ` (${type.code})` : '' }}
+                </option>
+              </select>
+            </label>
+            <span class="field-hint">
+              Un parcours associe une spécialité à un type de diplôme.
+            </span>
+          </template>
+          <template v-else>
+            <label class="field" for="reference-code">
+              <span>Code</span>
+              <input
+                id="reference-code"
+                v-model="editor.code"
+                name="code"
+                maxlength="255"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="INFO"
+                required
+                autofocus
+              />
+            </label>
+            <label class="field" for="reference-label">
+              <span>{{ editorLabel }}</span>
+              <input
+                id="reference-label"
+                v-model="editor.label"
+                name="label"
+                maxlength="255"
+                autocomplete="off"
+                :placeholder="
+                  editor.kind === 'types-diplomes'
+                    ? 'Ingénieur de conception'
+                    : 'Informatique et Télécommunications'
+                "
+                required
+              />
+            </label>
+            <label v-if="editor.kind === 'specialites'" class="field" for="reference-departement">
+              <span>Département</span>
+              <select
+                id="reference-departement"
+                v-model="editor.departementId"
+                name="departementId"
+                required
+              >
+                <option value="">— Choisir un département —</option>
+                <option
+                  v-for="departement in availableDepartements"
+                  :key="departement.id"
+                  :value="String(departement.id)"
+                >
+                  {{ departement.label }}{{ departement.code ? ` (${departement.code})` : '' }}
+                </option>
+              </select>
+            </label>
+            <span class="field-hint">
+              Le code et le libellé sont limités à 255 caractères.
+              <template v-if="editor.kind === 'specialites'">
+                Le département est obligatoire.
+              </template>
+            </span>
+          </template>
           <div class="editor-actions">
             <BaseButton type="submit" :disabled="saving">
               <AppIcon :name="editor.id === null ? 'plus' : 'check'" :size="17" />
@@ -539,6 +676,10 @@ onMounted(load);
 .reference-code {
   color: var(--color-muted);
   font-family: 'IBM Plex Mono', ui-monospace, monospace;
+}
+
+.reference-context {
+  color: var(--color-muted);
 }
 
 .is-deleted small {

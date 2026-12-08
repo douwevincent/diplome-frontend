@@ -158,7 +158,10 @@ onMounted(load);
             </dd>
           </div>
           <div><dt>Type</dt><dd>{{ diploma.typeDiplome.description }}</dd></div>
-          <div><dt>Département</dt><dd>{{ diploma.parcours.departement.intitule }}</dd></div>
+          <div>
+            <dt>Département</dt>
+            <dd>{{ diploma.parcours.specialite.departement.intitule }}</dd>
+          </div>
           <div><dt>Spécialité</dt><dd>{{ diploma.parcours.specialite.intitule }}</dd></div>
           <div><dt>Session</dt><dd>{{ diploma.session }}</dd></div>
           <div><dt>Mention</dt><dd>{{ diploma.mention }}</dd></div>

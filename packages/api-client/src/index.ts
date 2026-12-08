@@ -65,12 +65,13 @@ export interface Specialite {
   id: number;
   code: string;
   intitule: string;
+  departement: Departement;
 }
 
 export interface Parcours {
   id: number;
   specialite: Specialite;
-  departement: Departement;
+  typeDiplome: TypeDiplome;
 }
 
 export interface DiplomeListItem {
@@ -196,23 +197,30 @@ export interface ReferenceResource {
   label: string;
   departementId?: number | null;
   specialiteId?: number | null;
+  typeDiplomeId?: number | null;
   deleted: boolean;
   deletedAt?: string | null;
   deletedBy?: string | null;
   deletionReason?: string | null;
 }
 
-export type EditableReferenceKind = 'departements' | 'specialites' | 'types-diplomes';
-export type ReferenceKind = EditableReferenceKind | 'parcours';
+export type EditableReferenceKind =
+  | 'departements'
+  | 'specialites'
+  | 'types-diplomes'
+  | 'parcours';
+export type ReferenceKind = EditableReferenceKind;
 
 export type DepartementRequest = components['schemas']['DepartementRequest'];
 export type SpecialiteRequest = components['schemas']['SpecialiteRequest'];
 export type TypeDiplomeRequest = components['schemas']['TypeDiplomeRequest'];
+export type ParcoursRequest = components['schemas']['ParcoursRequest'];
 
 export interface ReferencePayloadByKind {
   departements: DepartementRequest;
   specialites: SpecialiteRequest;
   'types-diplomes': TypeDiplomeRequest;
+  parcours: ParcoursRequest;
 }
 
 export interface CreateUserPayload {

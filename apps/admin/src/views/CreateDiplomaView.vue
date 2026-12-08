@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import type { DiplomeOptions, Mention } from '@diplome/api-client';
 import { AppIcon, BaseButton } from '@diplome/ui';
@@ -41,6 +41,19 @@ const selectedType = computed(() =>
 const selectedParcours = computed(() =>
   options.value?.parcours.find((item) => item.id === Number(form.parcoursId)),
 );
+const availableParcours = computed(
+  () =>
+    options.value?.parcours.filter(
+      (item) => !selectedType.value || item.typeDiplome.id === selectedType.value.id,
+    ) ?? [],
+);
+
+watch(
+  () => form.typeId,
+  () => {
+    form.parcoursId = '';
+  },
+);
 
 async function load(): Promise<void> {
   try {
@@ -51,7 +64,12 @@ async function load(): Promise<void> {
 }
 
 async function submit(): Promise<void> {
-  if (!selectedType.value || !selectedParcours.value || !form.mention) {
+  if (
+    !selectedType.value ||
+    !selectedParcours.value ||
+    selectedParcours.value.typeDiplome.id !== selectedType.value.id ||
+    !form.mention
+  ) {
     error.value = 'Sélectionnez un type de diplôme, un parcours et une mention.';
     return;
   }
@@ -148,11 +166,12 @@ onMounted(load);
               >
                 <option value="">— Choisir un parcours —</option>
                 <option
-                  v-for="parcours in options?.parcours"
+                  v-for="parcours in availableParcours"
                   :key="parcours.id"
                   :value="String(parcours.id)"
                 >
-                  {{ parcours.departement.intitule }} / {{ parcours.specialite.intitule }}
+                  {{ parcours.specialite.departement.intitule }} /
+                  {{ parcours.specialite.intitule }} — {{ parcours.typeDiplome.description }}
                 </option>
               </select>
             </label>

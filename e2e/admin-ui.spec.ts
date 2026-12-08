@@ -64,8 +64,18 @@ const diplomaDetail = {
   ...diplomas.content[0],
   typeDiplome: { id: 1, code: 'ING', description: 'Génie informatique' },
   parcours: {
-    specialite: { id: 1, code: 'GI', intitule: 'Génie informatique' },
-    departement: { id: 1, code: 'INFO', intitule: 'Informatique et Télécommunications' },
+    id: 1,
+    specialite: {
+      id: 1,
+      code: 'GI',
+      intitule: 'Génie informatique',
+      departement: {
+        id: 1,
+        code: 'INFO',
+        intitule: 'Informatique et Télécommunications',
+      },
+    },
+    typeDiplome: { id: 1, code: 'ING', description: 'Génie informatique' },
   },
   etudiant: {
     id: 1,
@@ -129,8 +139,24 @@ const students = {
 };
 
 const references = [
-  { id: 1, code: 'INFO', label: 'Informatique et Télécommunications', deleted: false },
-  { id: 2, code: 'GC', label: 'Génie civil', deleted: false },
+  {
+    id: 1,
+    code: 'INFO',
+    label: 'Informatique et Télécommunications',
+    departementId: 1,
+    specialiteId: 1,
+    typeDiplomeId: 1,
+    deleted: false,
+  },
+  {
+    id: 2,
+    code: 'GC',
+    label: 'Génie civil',
+    departementId: 2,
+    specialiteId: 2,
+    typeDiplomeId: 2,
+    deleted: false,
+  },
 ];
 
 async function mockAdminApi(
@@ -156,12 +182,17 @@ async function mockAdminApi(
           parcours: [
             {
               id: 1,
-              specialite: { id: 1, code: 'GI', intitule: 'Génie informatique' },
-              departement: {
+              specialite: {
                 id: 1,
-                code: 'INFO',
-                intitule: 'Informatique et Télécommunications',
+                code: 'GI',
+                intitule: 'Génie informatique',
+                departement: {
+                  id: 1,
+                  code: 'INFO',
+                  intitule: 'Informatique et Télécommunications',
+                },
               },
+              typeDiplome: { id: 1, code: 'ING', description: 'Ingénieur de conception' },
             },
           ],
           mentions: canonicalMentions,
@@ -193,7 +224,9 @@ async function mockAdminApi(
     if (path === '/api/etudiants') return route.fulfill({ json: students });
     if (
       route.request().method() !== 'GET' &&
-      /^\/api\/(departements|specialites|types-diplomes)(?:\/\d+)?(?:\/restore)?$/.test(path)
+      /^\/api\/(departements|specialites|types-diplomes|parcours)(?:\/\d+)?(?:\/restore)?$/.test(
+        path,
+      )
     ) {
       const rawBody = route.request().postData();
       const payload = rawBody ? (JSON.parse(rawBody) as Record<string, unknown>) : null;
@@ -313,6 +346,7 @@ test('creates, edits and deletes reference data through the administrative forms
   await expect(page.getByRole('heading', { name: 'Modifier la spécialité' })).toBeVisible();
   await page.getByLabel('Code').fill('GCI');
   await page.getByLabel('Intitulé').fill('Génie civil industriel');
+  await page.getByLabel('Département').selectOption('1');
   await page.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.getByText('Référentiel modifié.')).toBeVisible();
 
@@ -326,12 +360,28 @@ test('creates, edits and deletes reference data through the administrative forms
   await page.getByRole('button', { name: 'Créer', exact: true }).click();
   await expect(page.getByText('Référentiel créé.')).toBeVisible();
 
+  const parcoursCard = page
+    .locator('.reference-card')
+    .filter({ has: page.getByRole('heading', { name: 'Parcours', exact: true }) });
+  await parcoursCard.getByRole('button', { name: 'Ajouter' }).click();
+  await expect(page.getByRole('heading', { name: 'Nouveau parcours' })).toBeVisible();
+  await page.getByLabel('Spécialité').selectOption('1');
+  await page.getByLabel('Type de diplôme').selectOption('1');
+  await page.getByRole('button', { name: 'Créer', exact: true }).click();
+  await expect(page.getByText('Référentiel créé.')).toBeVisible();
+
+  await parcoursCard.getByRole('button', { name: 'Modifier' }).first().click();
+  await expect(page.getByRole('heading', { name: 'Modifier le parcours' })).toBeVisible();
+  await page.getByLabel('Type de diplôme').selectOption('2');
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page.getByText('Référentiel modifié.')).toBeVisible();
+
   page.once('dialog', (dialog) => dialog.accept('Référentiel de test'));
   await departmentCard.getByRole('button', { name: 'Supprimer' }).first().click();
 
   await expect
     .poll(() => referenceMutations.length)
-    .toBe(4);
+    .toBe(6);
   expect(referenceMutations).toEqual([
     {
       method: 'POST',
@@ -341,12 +391,22 @@ test('creates, edits and deletes reference data through the administrative forms
     {
       method: 'PUT',
       path: '/api/specialites/1',
-      payload: { code: 'GCI', intitule: 'Génie civil industriel' },
+      payload: { code: 'GCI', intitule: 'Génie civil industriel', departementId: 1 },
     },
     {
       method: 'POST',
       path: '/api/types-diplomes',
       payload: { code: 'LIC', description: 'Licence professionnelle' },
+    },
+    {
+      method: 'POST',
+      path: '/api/parcours',
+      payload: { specialiteId: 1, typeDiplomeId: 1 },
+    },
+    {
+      method: 'PUT',
+      path: '/api/parcours/1',
+      payload: { specialiteId: 1, typeDiplomeId: 2 },
     },
     {
       method: 'DELETE',
@@ -384,7 +444,10 @@ test('submits the canonical mention selected from the API options', async ({ pag
   await page.getByLabel('Type de diplôme').selectOption({ label: 'Ingénieur de conception' });
   await page
     .getByLabel('Parcours')
-    .selectOption({ label: 'Informatique et Télécommunications / Génie informatique' });
+    .selectOption({
+      label:
+        'Informatique et Télécommunications / Génie informatique — Ingénieur de conception',
+    });
   await page.getByLabel('Session').fill('Septembre 2026');
   await mentionSelect.selectOption(canonicalMentions[2]);
   await page.getByLabel('Matricule').fill('MAT-2024007');

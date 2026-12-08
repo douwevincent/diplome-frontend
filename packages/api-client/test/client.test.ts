@@ -69,12 +69,17 @@ describe('DiplomeApiClient', () => {
       anneeDelivrance: '2026-09-30',
       parcours: {
         id: 1,
-        specialite: { id: 1, code: 'GI', intitule: 'Génie informatique' },
-        departement: {
+        specialite: {
           id: 1,
-          code: 'INFO',
-          intitule: 'Informatique et Télécommunications',
+          code: 'GI',
+          intitule: 'Génie informatique',
+          departement: {
+            id: 1,
+            code: 'INFO',
+            intitule: 'Informatique et Télécommunications',
+          },
         },
+        typeDiplome: { id: 1, code: 'ING', description: 'Ingénieur de conception' },
       },
       etudiant: {
         id: null,
@@ -113,10 +118,19 @@ describe('DiplomeApiClient', () => {
     await client.updateReference('specialites', 3, {
       code: 'GI',
       intitule: 'Génie informatique',
+      departementId: 1,
     });
     await client.updateReference('types-diplomes', 4, {
       code: 'ING',
       description: 'Ingénieur de conception',
+    });
+    await client.createReference('parcours', {
+      specialiteId: 3,
+      typeDiplomeId: 4,
+    });
+    await client.updateReference('parcours', 5, {
+      specialiteId: 3,
+      typeDiplomeId: 2,
     });
     await client.restoreReference('types-diplomes', 4);
 
@@ -134,6 +148,7 @@ describe('DiplomeApiClient', () => {
     expect(JSON.parse(updateOptions.body as string)).toEqual({
       code: 'GI',
       intitule: 'Génie informatique',
+      departementId: 1,
     });
 
     const [typeUrl, typeOptions] = fetchMock.mock.calls[2]!;
@@ -144,7 +159,23 @@ describe('DiplomeApiClient', () => {
       description: 'Ingénieur de conception',
     });
 
-    const [restoreUrl, restoreOptions] = fetchMock.mock.calls[3]!;
+    const [createParcoursUrl, createParcoursOptions] = fetchMock.mock.calls[3]!;
+    expect(String(createParcoursUrl)).toBe('https://example.test/api/parcours');
+    expect(createParcoursOptions.method).toBe('POST');
+    expect(JSON.parse(createParcoursOptions.body as string)).toEqual({
+      specialiteId: 3,
+      typeDiplomeId: 4,
+    });
+
+    const [updateParcoursUrl, updateParcoursOptions] = fetchMock.mock.calls[4]!;
+    expect(String(updateParcoursUrl)).toBe('https://example.test/api/parcours/5');
+    expect(updateParcoursOptions.method).toBe('PUT');
+    expect(JSON.parse(updateParcoursOptions.body as string)).toEqual({
+      specialiteId: 3,
+      typeDiplomeId: 2,
+    });
+
+    const [restoreUrl, restoreOptions] = fetchMock.mock.calls[5]!;
     expect(String(restoreUrl)).toBe('https://example.test/api/types-diplomes/4/restore');
     expect(restoreOptions.method).toBe('POST');
     expect(restoreOptions.body).toBeUndefined();
