@@ -23,7 +23,11 @@ const references: ReferenceCollection = {
     reference(2, 'Génie Civil et Architecture', { code: 'GC' }),
   ],
   specialites: [
-    reference(10, 'Génie logiciel', { code: 'GL', departementId: 1 }),
+    reference(10, 'Génie logiciel', {
+      code: 'GL',
+      departementId: 1,
+      labelEn: 'Software Engineering',
+    }),
     reference(11, 'Bâtiment et Travaux Publics', { code: 'BAT', departementId: 2 }),
   ],
   'types-diplomes': [
@@ -74,5 +78,14 @@ describe('filterReferenceItems', () => {
     });
 
     expect(filtered.map((item) => item.id)).toEqual([31]);
+  });
+
+  it('recherche aussi dans la traduction anglaise', () => {
+    const filtered = filterReferenceItems('specialites', references.specialites, references, {
+      ...baseFilters,
+      query: 'software',
+    });
+
+    expect(filtered.map((item) => item.id)).toEqual([10]);
   });
 });

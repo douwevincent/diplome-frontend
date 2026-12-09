@@ -53,18 +53,21 @@ export interface TypeDiplome {
   id: number;
   code: string;
   description: string;
+  descriptionEn?: string | null;
 }
 
 export interface Departement {
   id: number;
   code: string;
   intitule: string;
+  intituleEn?: string | null;
 }
 
 export interface Specialite {
   id: number;
   code: string;
   intitule: string;
+  intituleEn?: string | null;
   departement: Departement;
 }
 
@@ -195,6 +198,7 @@ export interface ReferenceResource {
   id: number;
   code?: string | null;
   label: string;
+  labelEn?: string | null;
   departementId?: number | null;
   specialiteId?: number | null;
   typeDiplomeId?: number | null;

@@ -114,15 +114,18 @@ describe('DiplomeApiClient', () => {
     await client.createReference('departements', {
       code: 'INFO',
       intitule: 'Informatique et Télécommunications',
+      intituleEn: 'Computer Science and Telecommunications',
     });
     await client.updateReference('specialites', 3, {
       code: 'GI',
       intitule: 'Génie informatique',
+      intituleEn: 'Software Engineering',
       departementId: 1,
     });
     await client.updateReference('types-diplomes', 4, {
       code: 'ING',
       description: 'Ingénieur de conception',
+      descriptionEn: 'Engineering degree',
     });
     await client.createReference('parcours', {
       specialiteId: 3,
@@ -140,6 +143,7 @@ describe('DiplomeApiClient', () => {
     expect(JSON.parse(createOptions.body as string)).toEqual({
       code: 'INFO',
       intitule: 'Informatique et Télécommunications',
+      intituleEn: 'Computer Science and Telecommunications',
     });
 
     const [updateUrl, updateOptions] = fetchMock.mock.calls[1]!;
@@ -148,6 +152,7 @@ describe('DiplomeApiClient', () => {
     expect(JSON.parse(updateOptions.body as string)).toEqual({
       code: 'GI',
       intitule: 'Génie informatique',
+      intituleEn: 'Software Engineering',
       departementId: 1,
     });
 
@@ -157,6 +162,7 @@ describe('DiplomeApiClient', () => {
     expect(JSON.parse(typeOptions.body as string)).toEqual({
       code: 'ING',
       description: 'Ingénieur de conception',
+      descriptionEn: 'Engineering degree',
     });
 
     const [createParcoursUrl, createParcoursOptions] = fetchMock.mock.calls[3]!;

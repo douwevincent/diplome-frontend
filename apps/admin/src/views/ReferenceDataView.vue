@@ -19,6 +19,7 @@ interface ReferenceEditor {
   id: number | null;
   code: string;
   label: string;
+  labelEn: string;
   departementId: string;
   specialiteId: string;
   typeDiplomeId: string;
@@ -57,6 +58,7 @@ const editor = reactive<ReferenceEditor>({
   id: null,
   code: '',
   label: '',
+  labelEn: '',
   departementId: '',
   specialiteId: '',
   typeDiplomeId: '',
@@ -86,7 +88,14 @@ const editorTitle = computed(() =>
     : `Modifier ${activeSection.value.article} ${activeSection.value.singular}`,
 );
 const editorLabel = computed(() =>
-  activeSection.value.labelKey === 'description' ? 'Libellé officiel' : 'Intitulé',
+  activeSection.value.labelKey === 'description'
+    ? 'Libellé officiel (français)'
+    : 'Intitulé (français)',
+);
+const editorLabelEn = computed(() =>
+  activeSection.value.labelKey === 'description'
+    ? 'Libellé officiel (anglais)'
+    : 'Intitulé (anglais)',
 );
 const availableDepartements = computed(() =>
   references.departements.filter(
@@ -120,6 +129,7 @@ function blankEditor(kind: ReferenceKind): ReferenceEditor {
     id: null,
     code: '',
     label: '',
+    labelEn: '',
     departementId: '',
     specialiteId: '',
     typeDiplomeId: '',
@@ -150,6 +160,7 @@ function openEdit(item: ReferenceResource): void {
     id: item.id,
     code: item.code ?? '',
     label: item.label,
+    labelEn: item.labelEn ?? '',
     departementId: item.departementId ? String(item.departementId) : '',
     specialiteId: item.specialiteId ? String(item.specialiteId) : '',
     typeDiplomeId: item.typeDiplomeId ? String(item.typeDiplomeId) : '',
@@ -216,6 +227,7 @@ async function load(): Promise<void> {
 async function saveReference(): Promise<void> {
   const code = editor.code.trim();
   const label = editor.label.trim();
+  const labelEn = editor.labelEn.trim();
   formError.value = '';
 
   if (editor.kind === 'parcours') {
@@ -235,19 +247,20 @@ async function saveReference(): Promise<void> {
   message.value = '';
   try {
     if (editor.kind === 'departements') {
-      const payload = { code, intitule: label };
+      const payload = { code, intitule: label, intituleEn: labelEn };
       if (editor.id === null) await api.createReference('departements', payload);
       else await api.updateReference('departements', editor.id, payload);
     } else if (editor.kind === 'specialites') {
       const payload = {
         code,
         intitule: label,
+        intituleEn: labelEn,
         departementId: Number(editor.departementId),
       };
       if (editor.id === null) await api.createReference('specialites', payload);
       else await api.updateReference('specialites', editor.id, payload);
     } else if (editor.kind === 'types-diplomes') {
-      const payload = { code, description: label };
+      const payload = { code, description: label, descriptionEn: labelEn };
       if (editor.id === null) await api.createReference('types-diplomes', payload);
       else await api.updateReference('types-diplomes', editor.id, payload);
     } else {
@@ -507,6 +520,9 @@ onMounted(load);
                   </th>
                   <td data-label="Intitulé">
                     <span :class="{ 'is-deleted': item.deleted }">{{ item.label }}</span>
+                    <small v-if="item.labelEn" class="reference-translation">
+                      {{ item.labelEn }}
+                    </small>
                     <span v-if="item.deleted" class="deleted-badge">Supprimé</span>
                     <small
                       v-if="item.deleted && item.deletionReason"
@@ -526,6 +542,9 @@ onMounted(load);
                   </th>
                   <td data-label="Intitulé">
                     <span :class="{ 'is-deleted': item.deleted }">{{ item.label }}</span>
+                    <small v-if="item.labelEn" class="reference-translation">
+                      {{ item.labelEn }}
+                    </small>
                     <span v-if="item.deleted" class="deleted-badge">Supprimé</span>
                     <small
                       v-if="item.deleted && item.deletionReason"
@@ -543,6 +562,9 @@ onMounted(load);
                   </th>
                   <td data-label="Libellé officiel">
                     <span :class="{ 'is-deleted': item.deleted }">{{ item.label }}</span>
+                    <small v-if="item.labelEn" class="reference-translation">
+                      {{ item.labelEn }}
+                    </small>
                     <span v-if="item.deleted" class="deleted-badge">Supprimé</span>
                     <small
                       v-if="item.deleted && item.deletionReason"
@@ -705,6 +727,23 @@ onMounted(load);
                 "
                 required
               />
+            </label>
+            <label class="field" for="reference-label-en">
+              <span>{{ editorLabelEn }}</span>
+              <input
+                id="reference-label-en"
+                v-model="editor.labelEn"
+                maxlength="255"
+                autocomplete="off"
+                :placeholder="
+                  editor.kind === 'types-diplomes'
+                    ? 'Engineering degree'
+                    : 'Computer Science and Telecommunications'
+                "
+              />
+              <span class="field-hint">
+                Traduction facultative utilisée dans les documents bilingues.
+              </span>
             </label>
             <label
               v-if="editor.kind === 'specialites'"
@@ -991,6 +1030,13 @@ onMounted(load);
   display: block;
   font-size: 0.75rem;
   margin-block-start: 0.25rem;
+}
+
+.reference-translation {
+  color: var(--color-muted);
+  display: block;
+  font-size: 0.75rem;
+  margin-block-start: 0.2rem;
 }
 
 .reference-table-footer {

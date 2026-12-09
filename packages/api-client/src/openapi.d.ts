@@ -683,12 +683,14 @@ export interface components {
         TypeDiplomeRequest: {
             code: string;
             description: string;
+            descriptionEn?: string;
         };
         ReferenceResourceDto: {
             /** Format: int64 */
             id?: number;
             code?: string;
             label?: string;
+            labelEn?: string;
             /** Format: int64 */
             departementId?: number;
             /** Format: int64 */
@@ -704,6 +706,7 @@ export interface components {
         SpecialiteRequest: {
             code: string;
             intitule: string;
+            intituleEn?: string;
             /** Format: int64 */
             departementId: number;
         };
@@ -718,6 +721,7 @@ export interface components {
             id?: number;
             code?: string;
             intitule?: string;
+            intituleEn?: string;
         };
         DiplomeDto: {
             /** Format: int64 */
@@ -752,6 +756,7 @@ export interface components {
             id?: number;
             code?: string;
             intitule?: string;
+            intituleEn?: string;
             departement?: components["schemas"]["DepartementDto"];
         };
         TypeDiplomeDto: {
@@ -759,6 +764,7 @@ export interface components {
             id?: number;
             code?: string;
             description?: string;
+            descriptionEn?: string;
         };
         DiplomeDetailDto: {
             /** Format: int64 */
@@ -792,6 +798,7 @@ export interface components {
         DepartementRequest: {
             code: string;
             intitule: string;
+            intituleEn?: string;
         };
         UpdateUtilisateurRequest: {
             /** Format: email */

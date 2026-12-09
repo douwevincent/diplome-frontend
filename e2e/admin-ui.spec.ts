@@ -362,7 +362,12 @@ test('creates, edits and deletes reference data through the administrative forms
   const departmentDialog = page.getByRole('dialog', { name: 'Nouveau département' });
   await expect(departmentDialog).toHaveAttribute('aria-modal', 'true');
   await departmentDialog.getByLabel('Code').fill('MATH');
-  await departmentDialog.getByLabel('Intitulé').fill('Mathématiques et Informatique');
+  await departmentDialog
+    .getByLabel('Intitulé (français)')
+    .fill('Mathématiques et Informatique');
+  await departmentDialog
+    .getByLabel('Intitulé (anglais)')
+    .fill('Mathematics and Computer Science');
   await departmentDialog.getByRole('button', { name: 'Créer', exact: true }).click();
   await expect(page.getByText('Référentiel créé.')).toBeVisible();
 
@@ -371,7 +376,12 @@ test('creates, edits and deletes reference data through the administrative forms
   const specialtyDialog = page.getByRole('dialog', { name: 'Modifier la spécialité' });
   await expect(specialtyDialog).toBeVisible();
   await specialtyDialog.getByLabel('Code').fill('GCI');
-  await specialtyDialog.getByLabel('Intitulé').fill('Génie civil industriel');
+  await specialtyDialog
+    .getByLabel('Intitulé (français)')
+    .fill('Génie civil industriel');
+  await specialtyDialog
+    .getByLabel('Intitulé (anglais)')
+    .fill('Industrial Civil Engineering');
   await specialtyDialog.getByLabel('Département').selectOption('1');
   await specialtyDialog.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.getByText('Référentiel modifié.')).toBeVisible();
@@ -381,7 +391,12 @@ test('creates, edits and deletes reference data through the administrative forms
   const typeDialog = page.getByRole('dialog', { name: 'Nouveau type de diplôme' });
   await expect(typeDialog).toBeVisible();
   await typeDialog.getByLabel('Code').fill('LIC');
-  await typeDialog.getByLabel('Libellé officiel').fill('Licence professionnelle');
+  await typeDialog
+    .getByLabel('Libellé officiel (français)')
+    .fill('Licence professionnelle');
+  await typeDialog
+    .getByLabel('Libellé officiel (anglais)')
+    .fill('Professional Bachelor’s Degree');
   await typeDialog.getByRole('button', { name: 'Créer', exact: true }).click();
   await expect(page.getByText('Référentiel créé.')).toBeVisible();
 
@@ -418,17 +433,30 @@ test('creates, edits and deletes reference data through the administrative forms
     {
       method: 'POST',
       path: '/api/departements',
-      payload: { code: 'MATH', intitule: 'Mathématiques et Informatique' },
+      payload: {
+        code: 'MATH',
+        intitule: 'Mathématiques et Informatique',
+        intituleEn: 'Mathematics and Computer Science',
+      },
     },
     {
       method: 'PUT',
       path: '/api/specialites/1',
-      payload: { code: 'GCI', intitule: 'Génie civil industriel', departementId: 1 },
+      payload: {
+        code: 'GCI',
+        intitule: 'Génie civil industriel',
+        intituleEn: 'Industrial Civil Engineering',
+        departementId: 1,
+      },
     },
     {
       method: 'POST',
       path: '/api/types-diplomes',
-      payload: { code: 'LIC', description: 'Licence professionnelle' },
+      payload: {
+        code: 'LIC',
+        description: 'Licence professionnelle',
+        descriptionEn: 'Professional Bachelor’s Degree',
+      },
     },
     {
       method: 'POST',

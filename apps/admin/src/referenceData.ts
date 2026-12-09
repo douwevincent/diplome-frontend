@@ -133,7 +133,7 @@ export function filterReferenceItems(
 
     if (!query) return true;
 
-    return [item.label, item.code, ...referenceContext(kind, item, references)]
+    return [item.label, item.labelEn, item.code, ...referenceContext(kind, item, references)]
       .map(normalize)
       .some((value) => value.includes(query));
   });
