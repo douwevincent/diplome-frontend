@@ -169,13 +169,21 @@ li {
 
 .admin-sidebar {
   background: var(--color-primary);
+  block-size: 100dvh;
   color: #fff;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  min-block-size: 100dvh;
+  overflow: hidden;
   position: sticky;
   inset-block-start: 0;
+}
+
+.sidebar-scroll {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .sidebar-brand {
@@ -271,8 +279,9 @@ li {
 .sidebar-footer {
   border-block-start: 1px solid rgb(255 255 255 / 10%);
   display: grid;
+  flex: 0 0 auto;
   gap: 0.75rem;
-  padding: 1rem;
+  padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom));
 }
 
 .session-state {
@@ -718,6 +727,13 @@ textarea:user-invalid {
   text-decoration: none;
 }
 
+.row-action--icon {
+  flex: none;
+  inline-size: 36px;
+  justify-content: center;
+  padding: 0;
+}
+
 .text-action {
   background: transparent;
   border: 0;
@@ -732,8 +748,13 @@ textarea:user-invalid {
 }
 
 @media (pointer: coarse) {
-  .row-action {
+  .row-action,
+  .row-action--icon {
     min-block-size: 44px;
+  }
+
+  .row-action--icon {
+    inline-size: 44px;
   }
 }
 

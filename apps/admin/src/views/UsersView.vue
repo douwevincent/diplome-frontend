@@ -275,38 +275,42 @@ onMounted(load);
                     <button
                       v-if="!user.deleted"
                       type="button"
-                      class="row-action"
+                      class="row-action row-action--icon"
+                      aria-label="Modifier"
+                      title="Modifier"
                       @click="openEdit(user)"
                     >
                       <AppIcon name="edit" :size="14" />
-                      Modifier
                     </button>
                     <button
                       v-if="!user.deleted"
                       type="button"
-                      class="row-action"
+                      class="row-action row-action--icon"
+                      :aria-label="user.locked ? 'Déverrouiller' : 'Verrouiller'"
+                      :title="user.locked ? 'Déverrouiller' : 'Verrouiller'"
                       @click="askAction(user.locked ? 'unlock' : 'lock', user)"
                     >
                       <AppIcon :name="user.locked ? 'key' : 'lock'" :size="14" />
-                      {{ user.locked ? 'Déverrouiller' : 'Verrouiller' }}
                     </button>
                     <button
                       v-if="!user.deleted"
                       type="button"
-                      class="row-action"
+                      class="row-action row-action--icon"
+                      aria-label="Réinitialiser"
+                      title="Réinitialiser"
                       @click="askAction('reset', user)"
                     >
                       <AppIcon name="refresh" :size="14" />
-                      Réinitialiser
                     </button>
                     <button
                       v-if="!user.deleted"
                       type="button"
-                      class="row-action row-action--danger"
+                      class="row-action row-action--danger row-action--icon"
+                      aria-label="Supprimer"
+                      title="Supprimer"
                       @click="askAction('delete', user)"
                     >
                       <AppIcon name="trash" :size="14" />
-                      Supprimer
                     </button>
                   </div>
                 </td>
@@ -399,6 +403,7 @@ onMounted(load);
 }
 
 .user-actions {
+  flex-wrap: nowrap;
   justify-content: flex-start;
 }
 

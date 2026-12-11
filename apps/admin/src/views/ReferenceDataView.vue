@@ -602,29 +602,32 @@ onMounted(load);
                     <button
                       v-if="!item.deleted"
                       type="button"
-                      class="row-action"
+                      class="row-action row-action--icon"
+                      aria-label="Modifier"
+                      title="Modifier"
                       @click="openEdit(item)"
                     >
                       <AppIcon name="edit" :size="14" />
-                      Modifier
                     </button>
                     <button
                       v-if="!item.deleted"
                       type="button"
-                      class="row-action row-action--danger"
+                      class="row-action row-action--danger row-action--icon"
+                      aria-label="Supprimer"
+                      title="Supprimer"
                       @click="askDelete(item)"
                     >
                       <AppIcon name="trash" :size="14" />
-                      Supprimer
                     </button>
                     <button
                       v-if="item.deleted"
                       type="button"
-                      class="row-action restore-action"
+                      class="row-action restore-action row-action--icon"
+                      aria-label="Restaurer"
+                      title="Restaurer"
                       @click="askRestore(item)"
                     >
                       <AppIcon name="refresh" :size="14" />
-                      Restaurer
                     </button>
                   </div>
                 </td>
@@ -1111,7 +1114,6 @@ onMounted(load);
   }
 
   .reference-table .reference-row-actions {
-    flex-wrap: wrap;
     justify-content: flex-end;
   }
 }

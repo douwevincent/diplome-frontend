@@ -76,6 +76,11 @@ function closeMenu(restoreFocus = true): void {
   if (restoreFocus) menuButton.value?.focus();
 }
 
+function isNavigationActive(target: string): boolean {
+  if (target === '/') return route.path === '/';
+  return route.path === target || route.path.startsWith(`${target}/`);
+}
+
 function handleKeydown(event: KeyboardEvent): void {
   if (event.key === 'Escape' && menuOpen.value) closeMenu();
 }
@@ -114,7 +119,7 @@ onBeforeUnmount(() => {
       :class="{ 'is-open': menuOpen }"
       aria-label="Navigation principale"
     >
-      <div>
+      <div class="sidebar-scroll">
         <div class="sidebar-brand">
           <img src="/ensp-logo.png" alt="Logo de l’ENSP Maroua" width="42" height="42" />
           <div>
@@ -138,8 +143,8 @@ onBeforeUnmount(() => {
             :key="item.to"
             :to="item.to"
             class="sidebar-link"
-            :exact-active-class="item.to === '/' ? 'is-active' : ''"
-            :active-class="item.to === '/' ? '' : 'is-active'"
+            :class="{ 'is-active': isNavigationActive(item.to) }"
+            :aria-current="isNavigationActive(item.to) ? 'page' : undefined"
           >
             <AppIcon :name="item.icon" :size="20" />
             <span>{{ item.label }}</span>

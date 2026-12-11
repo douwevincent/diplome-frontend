@@ -319,28 +319,34 @@ onMounted(() => load());
                 <small v-if="item.signedAt">{{ formatDateOnly(item.signedAt) }}</small>
               </td>
               <td data-label="Actions">
-                <div class="row-actions">
-                  <RouterLink class="row-action" :to="`/diplomes/${item.id}`">
+                <div class="row-actions diplomas-row-actions">
+                  <RouterLink
+                    class="row-action row-action--icon"
+                    :to="`/diplomes/${item.id}`"
+                    aria-label="Ouvrir"
+                    title="Ouvrir"
+                  >
                     <AppIcon name="eye" :size="14" />
-                    Ouvrir
                   </RouterLink>
                   <button
                     v-if="!item.signed && !item.deleted"
                     type="button"
-                    class="row-action"
+                    class="row-action row-action--icon"
+                    aria-label="Modifier"
+                    title="Modifier"
                     @click="openEdit(item)"
                   >
                     <AppIcon name="edit" :size="14" />
-                    Modifier
                   </button>
                   <button
                     v-if="!item.signed && !item.deleted"
                     type="button"
-                    class="row-action row-action--danger"
+                    class="row-action row-action--danger row-action--icon"
+                    aria-label="Supprimer"
+                    title="Supprimer"
                     @click="askDelete(item)"
                   >
                     <AppIcon name="trash" :size="14" />
-                    Supprimer
                   </button>
                 </div>
               </td>
@@ -445,6 +451,14 @@ onMounted(() => load());
 .registry-panel > .table-region {
   border: 0;
   border-radius: 0;
+}
+
+.diplomas-row-actions {
+  flex-wrap: nowrap;
+}
+
+.diplomas-row-actions > * {
+  flex: none;
 }
 
 .signature-state {

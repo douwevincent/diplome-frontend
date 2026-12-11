@@ -182,20 +182,22 @@ onMounted(load);
                   <button
                     v-if="!student.deleted"
                     type="button"
-                    class="row-action"
+                    class="row-action row-action--icon"
+                    aria-label="Modifier"
+                    title="Modifier"
                     @click="openEdit(student)"
                   >
                     <AppIcon name="edit" :size="14" />
-                    Modifier
                   </button>
                   <button
                     v-if="!student.deleted"
                     type="button"
-                    class="row-action row-action--danger"
+                    class="row-action row-action--danger row-action--icon"
+                    aria-label="Supprimer"
+                    title="Supprimer"
                     @click="askDelete(student)"
                   >
                     <AppIcon name="trash" :size="14" />
-                    Supprimer
                   </button>
                   <span v-else class="muted">Archivé</span>
                 </div>
