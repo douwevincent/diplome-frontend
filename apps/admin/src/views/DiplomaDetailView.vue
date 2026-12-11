@@ -7,6 +7,7 @@ import {
   AppIcon,
   BaseButton,
   BaseDialog,
+  LoadingIndicator,
   StatusBadge,
   formatDate,
   formatDateOnly,
@@ -25,6 +26,7 @@ const signature = ref<SignatureInfo | null>(null);
 const error = ref('');
 const message = ref('');
 const loading = ref(false);
+const qrDownloading = ref(false);
 const editing = ref(false);
 const pendingAction = ref<'sign' | 'delete' | 'revoke' | 'replace' | null>(null);
 const actionLoading = ref(false);
@@ -85,10 +87,18 @@ async function load(): Promise<void> {
 }
 
 async function downloadQr(): Promise<void> {
-  await run(async () => {
+  if (qrDownloading.value) return;
+  qrDownloading.value = true;
+  message.value = '';
+  error.value = '';
+  try {
     saveDownload(await api.downloadQr(id));
     message.value = 'QR téléchargé.';
-  });
+  } catch (caught) {
+    error.value = caught instanceof Error ? caught.message : 'Téléchargement impossible';
+  } finally {
+    qrDownloading.value = false;
+  }
 }
 
 function openAction(action: 'sign' | 'delete' | 'revoke'): void {
@@ -218,7 +228,7 @@ onMounted(load);
           :disabled="loading"
           @click="editing = true"
         >
-          <AppIcon name="file" :size="17" />
+          <AppIcon name="edit" :size="17" />
           Modifier
         </BaseButton>
         <BaseButton
@@ -229,9 +239,13 @@ onMounted(load);
           <AppIcon name="signature" :size="17" />
           Signer le diplôme
         </BaseButton>
-        <BaseButton v-if="diploma.signed" :disabled="loading" @click="downloadQr">
+        <BaseButton
+          v-if="diploma.signed"
+          :disabled="loading || qrDownloading"
+          @click="downloadQr"
+        >
           <AppIcon name="download" :size="17" />
-          Télécharger le QR
+          {{ qrDownloading ? 'Génération en cours…' : 'Télécharger le QR' }}
         </BaseButton>
         <BaseButton v-if="diploma.signed" variant="secondary" @click="revealSignature">
           <AppIcon name="file" :size="17" />
@@ -248,6 +262,11 @@ onMounted(load);
       <AppIcon name="check" :size="18" />
       <span>{{ message }}</span>
     </p>
+    <LoadingIndicator
+      v-if="qrDownloading"
+      label="Préparation du QR code en cours…"
+      description="Le fichier sera téléchargé automatiquement dès qu’il sera prêt."
+    />
 
     <div class="detail-layout">
       <article class="panel" aria-labelledby="signed-info-title">

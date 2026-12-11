@@ -8,6 +8,7 @@ import type {
 } from '@diplome/api-client';
 import { AppIcon, BaseButton, BaseDialog } from '@diplome/ui';
 import { api } from '../services/api';
+import { placeStudentFieldsFirst } from './importDiplomaFields';
 
 const emit = defineEmits<{
   close: [];
@@ -25,10 +26,9 @@ const importLoading = ref(false);
 const error = ref('');
 
 const busy = computed(() => previewLoading.value || importLoading.value);
+const displayFields = computed(() => placeStudentFieldsFirst(preview.value?.fields ?? []));
 const remainingRequired = computed(() =>
-  (preview.value?.fields ?? []).filter(
-    (field) => field.required && !mapping.value[field.key],
-  ),
+  (preview.value?.fields ?? []).filter((field) => field.required && !mapping.value[field.key]),
 );
 const duplicateSource = computed(() => {
   const used = Object.values(mapping.value).filter(Boolean);
@@ -205,7 +205,7 @@ async function submit(): Promise<void> {
 
         <div class="import-mapping">
           <label
-            v-for="field in preview.fields"
+            v-for="field in displayFields"
             :key="field.key"
             class="field import-mapping__field"
             :for="`import-mapping-${field.key}`"
@@ -249,12 +249,7 @@ async function submit(): Promise<void> {
         <span>{{ error }}</span>
       </p>
       <div class="dialog-actions">
-        <BaseButton
-          type="button"
-          variant="secondary"
-          :disabled="busy"
-          @click="emit('close')"
-        >
+        <BaseButton type="button" variant="secondary" :disabled="busy" @click="emit('close')">
           Annuler
         </BaseButton>
         <BaseButton type="submit" :disabled="!canImport">

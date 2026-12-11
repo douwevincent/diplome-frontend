@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { AppIcon, BaseButton } from '@diplome/ui';
 import { useAuthStore } from '../stores/auth';
@@ -12,6 +12,7 @@ const password = ref('');
 const showPassword = ref(false);
 const loading = ref(false);
 const error = ref('');
+const sessionExpired = computed(() => route.query.session === 'expired');
 
 async function submit(): Promise<void> {
   loading.value = true;
@@ -36,15 +37,12 @@ async function submit(): Promise<void> {
       </div>
       <div class="institution-copy">
         <h1 id="institution-title">Registre officiel des diplômes</h1>
-        <p>
-          École Nationale Supérieure Polytechnique de Maroua
-        </p>
+        <p>École Nationale Supérieure Polytechnique de Maroua</p>
       </div>
       <div class="institution-note">
         <AppIcon name="shield" :size="20" />
         <span>
-          Les opérations sensibles sont signées, journalisées et réservées aux comptes
-          autorisés.
+          Les opérations sensibles sont signées, journalisées et réservées aux comptes autorisés.
         </span>
       </div>
     </section>
@@ -56,6 +54,11 @@ async function submit(): Promise<void> {
           <h1 id="login-title">Administration des diplômes</h1>
           <p>Accédez au registre sécurisé de l’ENSP Maroua.</p>
         </div>
+
+        <p v-if="sessionExpired" class="notice" role="status">
+          <AppIcon name="alert" :size="18" />
+          <span>Votre session a expiré. Veuillez vous reconnecter.</span>
+        </p>
 
         <label class="field" for="login-username">
           <span>Nom d’utilisateur</span>

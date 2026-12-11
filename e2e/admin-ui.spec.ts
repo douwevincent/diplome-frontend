@@ -167,6 +167,11 @@ async function mockAdminApi(
     path: string;
     payload: Record<string, unknown> | null;
   }) => void,
+  onStudentMutation?: (mutation: {
+    method: string;
+    path: string;
+    payload: Record<string, unknown> | null;
+  }) => void,
 ): Promise<void> {
   await page.route('**/api/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
@@ -175,9 +180,7 @@ async function mockAdminApi(
       return route.fulfill({
         json: {
           types: [{ id: 1, code: 'ING', description: 'Ingénieur de conception' }],
-          departements: [
-            { id: 1, code: 'INFO', intitule: 'Informatique et Télécommunications' },
-          ],
+          departements: [{ id: 1, code: 'INFO', intitule: 'Informatique et Télécommunications' }],
           specialites: [{ id: 1, code: 'GI', intitule: 'Génie informatique' }],
           parcours: [
             {
@@ -241,6 +244,20 @@ async function mockAdminApi(
     }
     if (path === '/api/admin/utilisateurs') return route.fulfill({ json: users });
     if (path === '/api/etudiants') return route.fulfill({ json: students });
+    if (path === '/api/etudiants/1' && route.request().method() === 'PUT') {
+      const payload = route.request().postDataJSON() as Record<string, unknown>;
+      onStudentMutation?.({
+        method: route.request().method(),
+        path,
+        payload,
+      });
+      return route.fulfill({
+        json: {
+          ...students.content[0],
+          ...payload,
+        },
+      });
+    }
     if (
       route.request().method() !== 'GET' &&
       /^\/api\/(departements|specialites|types-diplomes|parcours)(?:\/\d+)?(?:\/restore)?$/.test(
@@ -362,12 +379,8 @@ test('creates, edits and deletes reference data through the administrative forms
   const departmentDialog = page.getByRole('dialog', { name: 'Nouveau département' });
   await expect(departmentDialog).toHaveAttribute('aria-modal', 'true');
   await departmentDialog.getByLabel('Code').fill('MATH');
-  await departmentDialog
-    .getByLabel('Intitulé (français)')
-    .fill('Mathématiques et Informatique');
-  await departmentDialog
-    .getByLabel('Intitulé (anglais)')
-    .fill('Mathematics and Computer Science');
+  await departmentDialog.getByLabel('Intitulé (français)').fill('Mathématiques et Informatique');
+  await departmentDialog.getByLabel('Intitulé (anglais)').fill('Mathematics and Computer Science');
   await departmentDialog.getByRole('button', { name: 'Créer', exact: true }).click();
   await expect(page.getByText('Référentiel créé.')).toBeVisible();
 
@@ -376,12 +389,8 @@ test('creates, edits and deletes reference data through the administrative forms
   const specialtyDialog = page.getByRole('dialog', { name: 'Modifier la spécialité' });
   await expect(specialtyDialog).toBeVisible();
   await specialtyDialog.getByLabel('Code').fill('GCI');
-  await specialtyDialog
-    .getByLabel('Intitulé (français)')
-    .fill('Génie civil industriel');
-  await specialtyDialog
-    .getByLabel('Intitulé (anglais)')
-    .fill('Industrial Civil Engineering');
+  await specialtyDialog.getByLabel('Intitulé (français)').fill('Génie civil industriel');
+  await specialtyDialog.getByLabel('Intitulé (anglais)').fill('Industrial Civil Engineering');
   await specialtyDialog.getByLabel('Département').selectOption('1');
   await specialtyDialog.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.getByText('Référentiel modifié.')).toBeVisible();
@@ -391,12 +400,8 @@ test('creates, edits and deletes reference data through the administrative forms
   const typeDialog = page.getByRole('dialog', { name: 'Nouveau type de diplôme' });
   await expect(typeDialog).toBeVisible();
   await typeDialog.getByLabel('Code').fill('LIC');
-  await typeDialog
-    .getByLabel('Libellé officiel (français)')
-    .fill('Licence professionnelle');
-  await typeDialog
-    .getByLabel('Libellé officiel (anglais)')
-    .fill('Professional Bachelor’s Degree');
+  await typeDialog.getByLabel('Libellé officiel (français)').fill('Licence professionnelle');
+  await typeDialog.getByLabel('Libellé officiel (anglais)').fill('Professional Bachelor’s Degree');
   await typeDialog.getByRole('button', { name: 'Créer', exact: true }).click();
   await expect(page.getByText('Référentiel créé.')).toBeVisible();
 
@@ -426,9 +431,7 @@ test('creates, edits and deletes reference data through the administrative forms
   await deleteDialog.getByRole('button', { name: 'Supprimer le référentiel' }).click();
   await expect(page.getByText('Référentiel supprimé.')).toBeVisible();
 
-  await expect
-    .poll(() => referenceMutations.length)
-    .toBe(6);
+  await expect.poll(() => referenceMutations.length).toBe(6);
   expect(referenceMutations).toEqual([
     {
       method: 'POST',
@@ -523,6 +526,45 @@ test('opens account mutations in accessible modal dialogs', async ({ page }) => 
   await expect(deleteDialog).not.toBeVisible();
 });
 
+test('edits an existing student from the administrative list', async ({ page }) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem('diplome.admin.token', 'test-token');
+    sessionStorage.setItem('diplome.admin.username', 'hamadou.bello');
+  });
+  const studentMutations: Array<{
+    method: string;
+    path: string;
+    payload: Record<string, unknown> | null;
+  }> = [];
+  await mockAdminApi(page, undefined, undefined, (mutation) => studentMutations.push(mutation));
+  await page.goto('/admin/etudiants');
+
+  await page.getByRole('button', { name: 'Modifier' }).click();
+  const editDialog = page.getByRole('dialog', { name: 'Modifier Aïssatou Ngo Bakari' });
+  await expect(editDialog).toHaveAttribute('aria-modal', 'true');
+  await expect(editDialog.getByLabel('Nom complet')).toBeFocused();
+  await expect(editDialog.getByLabel('Matricule')).toHaveValue('MAT-2024007');
+
+  await editDialog.getByLabel('Matricule').fill('MAT-2024012');
+  await editDialog.getByLabel('Date de naissance').fill('2002-04-15');
+  await editDialog.getByLabel('Lieu de naissance').fill('Garoua');
+  await editDialog.getByRole('button', { name: 'Enregistrer les modifications' }).click();
+
+  await expect(page.getByText('Étudiant modifié.')).toBeVisible();
+  expect(studentMutations).toEqual([
+    {
+      method: 'PUT',
+      path: '/api/etudiants/1',
+      payload: {
+        matricule: 'MAT-2024012',
+        nom: 'Aïssatou Ngo Bakari',
+        dateDeNaissance: '2002-04-15',
+        lieuDeNaissance: 'Garoua',
+      },
+    },
+  ]);
+});
+
 test('opens diploma edits and lifecycle actions in modal dialogs', async ({ page }) => {
   await page.addInitScript(() => {
     sessionStorage.setItem('diplome.admin.token', 'test-token');
@@ -553,9 +595,7 @@ test('opens diploma edits and lifecycle actions in modal dialogs', async ({ page
 
   await page.getByRole('button', { name: 'Remplacer le diplôme' }).click();
   const replaceDialog = page.getByRole('dialog', { name: 'Remplacer ce diplôme' });
-  await expect(
-    replaceDialog.getByLabel('Document ID du diplôme de remplacement'),
-  ).toBeVisible();
+  await expect(replaceDialog.getByLabel('Document ID du diplôme de remplacement')).toBeVisible();
   await page.keyboard.press('Escape');
 });
 
@@ -589,12 +629,9 @@ test('submits the canonical mention selected from the API options', async ({ pag
   await diplomaDialog
     .getByLabel('Type de diplôme')
     .selectOption({ label: 'Ingénieur de conception' });
-  await diplomaDialog
-    .getByLabel('Parcours')
-    .selectOption({
-      label:
-        'Informatique et Télécommunications / Génie informatique — Ingénieur de conception',
-    });
+  await diplomaDialog.getByLabel('Parcours').selectOption({
+    label: 'Informatique et Télécommunications / Génie informatique — Ingénieur de conception',
+  });
   await diplomaDialog.getByLabel('Session').fill('Septembre 2026');
   await mentionSelect.selectOption(canonicalMentions[2]);
   await diplomaDialog.getByLabel('Matricule').fill('MAT-2024007');

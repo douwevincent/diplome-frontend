@@ -704,6 +704,7 @@ textarea:user-invalid {
 
 .row-action,
 .text-action {
+  align-items: center;
   background: transparent;
   border: 1px solid var(--color-outline-strong);
   border-radius: var(--radius-sm);
@@ -711,6 +712,7 @@ textarea:user-invalid {
   display: inline-flex;
   font-size: 0.75rem;
   font-weight: 600;
+  gap: 0.4rem;
   min-block-size: 34px;
   padding: 0.3rem 0.6rem;
   text-decoration: none;
@@ -727,6 +729,12 @@ textarea:user-invalid {
 .row-action--danger {
   border-color: #e4adb2;
   color: #9d1722;
+}
+
+@media (pointer: coarse) {
+  .row-action {
+    min-block-size: 44px;
+  }
 }
 
 .pager {

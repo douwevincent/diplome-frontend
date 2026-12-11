@@ -605,6 +605,7 @@ onMounted(load);
                       class="row-action"
                       @click="openEdit(item)"
                     >
+                      <AppIcon name="edit" :size="14" />
                       Modifier
                     </button>
                     <button
@@ -613,6 +614,7 @@ onMounted(load);
                       class="row-action row-action--danger"
                       @click="askDelete(item)"
                     >
+                      <AppIcon name="trash" :size="14" />
                       Supprimer
                     </button>
                     <button
@@ -621,6 +623,7 @@ onMounted(load);
                       class="row-action restore-action"
                       @click="askRestore(item)"
                     >
+                      <AppIcon name="refresh" :size="14" />
                       Restaurer
                     </button>
                   </div>

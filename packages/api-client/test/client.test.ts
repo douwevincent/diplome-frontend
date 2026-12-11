@@ -107,6 +107,27 @@ describe('DiplomeApiClient', () => {
     });
   });
 
+  it('notifies the app when an authenticated request is rejected', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ error: 'Session expirée' }), {
+          status: 401,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      ),
+    );
+    vi.stubGlobal('window', { location: { origin: 'https://example.test' } });
+    const onUnauthorized = vi.fn();
+    const client = new DiplomeApiClient('/api', () => 'expired-token', onUnauthorized);
+
+    await expect(client.listDiplomas()).rejects.toMatchObject({
+      status: 401,
+      message: 'Session expirée',
+    });
+    expect(onUnauthorized).toHaveBeenCalledOnce();
+  });
+
   it('sends a canonical mention when updating a diploma', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(JSON.stringify({}), {
@@ -154,6 +175,45 @@ describe('DiplomeApiClient', () => {
     expect(JSON.parse(options.body as string).mention).toBe(
       'Bien / Second Class Hons. Lower Division',
     );
+  });
+
+  it('updates an active student with the editable identity fields', async () => {
+    const updatedStudent = {
+      id: 4,
+      matricule: 'MAT-2024012',
+      nom: 'Aïssatou Ngo Bakari',
+      dateDeNaissance: '2002-04-15',
+      lieuDeNaissance: 'Garoua',
+      deleted: false,
+    };
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify(updatedStudent), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('window', { location: { origin: 'https://example.test' } });
+
+    const client = new DiplomeApiClient();
+    await expect(
+      client.updateStudent(4, {
+        matricule: 'MAT-2024012',
+        nom: 'Aïssatou Ngo Bakari',
+        dateDeNaissance: '2002-04-15',
+        lieuDeNaissance: 'Garoua',
+      }),
+    ).resolves.toEqual(updatedStudent);
+
+    const [url, options] = fetchMock.mock.calls[0]!;
+    expect(String(url)).toBe('https://example.test/api/etudiants/4');
+    expect(options.method).toBe('PUT');
+    expect(JSON.parse(options.body as string)).toEqual({
+      matricule: 'MAT-2024012',
+      nom: 'Aïssatou Ngo Bakari',
+      dateDeNaissance: '2002-04-15',
+      lieuDeNaissance: 'Garoua',
+    });
   });
 
   it('creates, updates and restores reference data with the expected payloads', async () => {

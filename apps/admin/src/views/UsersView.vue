@@ -278,6 +278,7 @@ onMounted(load);
                       class="row-action"
                       @click="openEdit(user)"
                     >
+                      <AppIcon name="edit" :size="14" />
                       Modifier
                     </button>
                     <button
@@ -286,6 +287,7 @@ onMounted(load);
                       class="row-action"
                       @click="askAction(user.locked ? 'unlock' : 'lock', user)"
                     >
+                      <AppIcon :name="user.locked ? 'key' : 'lock'" :size="14" />
                       {{ user.locked ? 'Déverrouiller' : 'Verrouiller' }}
                     </button>
                     <button
@@ -294,6 +296,7 @@ onMounted(load);
                       class="row-action"
                       @click="askAction('reset', user)"
                     >
+                      <AppIcon name="refresh" :size="14" />
                       Réinitialiser
                     </button>
                     <button
@@ -302,6 +305,7 @@ onMounted(load);
                       class="row-action row-action--danger"
                       @click="askAction('delete', user)"
                     >
+                      <AppIcon name="trash" :size="14" />
                       Supprimer
                     </button>
                   </div>

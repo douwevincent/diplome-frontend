@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import type { Etudiant, PageResponse } from '@diplome/api-client';
+import type { Etudiant, PageResponse, UpdateStudentPayload } from '@diplome/api-client';
 import { AppIcon, BaseButton, formatDateOnly } from '@diplome/ui';
 import ConfirmActionDialog from '../components/ConfirmActionDialog.vue';
+import StudentFormDialog from '../components/StudentFormDialog.vue';
 import { api } from '../services/api';
 
 const includeDeleted = ref(false);
@@ -13,10 +14,15 @@ const error = ref('');
 const message = ref('');
 const deleteError = ref('');
 const students = ref<PageResponse<Etudiant> | null>(null);
+const selectedStudent = ref<Etudiant | null>(null);
+const formLoading = ref(false);
+const formError = ref('');
 const pendingDelete = ref<Etudiant | null>(null);
 
 const deleteTitle = computed(() =>
-  pendingDelete.value ? `Supprimer le dossier de ${pendingDelete.value.nom}` : 'Supprimer le dossier',
+  pendingDelete.value
+    ? `Supprimer le dossier de ${pendingDelete.value.nom}`
+    : 'Supprimer le dossier',
 );
 const deleteDescription = computed(() =>
   pendingDelete.value
@@ -30,8 +36,7 @@ async function load(): Promise<void> {
   try {
     students.value = await api.listStudents(query.value, includeDeleted.value);
   } catch (caught) {
-    error.value =
-      caught instanceof Error ? caught.message : 'Chargement des étudiants impossible';
+    error.value = caught instanceof Error ? caught.message : 'Chargement des étudiants impossible';
   } finally {
     loading.value = false;
   }
@@ -40,6 +45,35 @@ async function load(): Promise<void> {
 function askDelete(student: Etudiant): void {
   pendingDelete.value = student;
   deleteError.value = '';
+}
+
+function openEdit(student: Etudiant): void {
+  selectedStudent.value = student;
+  formError.value = '';
+}
+
+function closeEdit(): void {
+  if (formLoading.value) return;
+  selectedStudent.value = null;
+  formError.value = '';
+}
+
+async function saveStudent(payload: UpdateStudentPayload): Promise<void> {
+  if (!selectedStudent.value) return;
+
+  formLoading.value = true;
+  formError.value = '';
+  message.value = '';
+  try {
+    await api.updateStudent(selectedStudent.value.id, payload);
+    selectedStudent.value = null;
+    message.value = 'Étudiant modifié.';
+    await load();
+  } catch (caught) {
+    formError.value = caught instanceof Error ? caught.message : 'Enregistrement impossible';
+  } finally {
+    formLoading.value = false;
+  }
 }
 
 async function confirmDelete(reason: string): Promise<void> {
@@ -53,8 +87,7 @@ async function confirmDelete(reason: string): Promise<void> {
     message.value = 'Étudiant supprimé.';
     await load();
   } catch (caught) {
-    deleteError.value =
-      caught instanceof Error ? caught.message : 'Suppression impossible';
+    deleteError.value = caught instanceof Error ? caught.message : 'Suppression impossible';
   } finally {
     deleting.value = false;
   }
@@ -68,7 +101,7 @@ onMounted(load);
     <div class="students-heading">
       <div>
         <h1>Étudiants</h1>
-        <p>Consultation et suppression logique des dossiers étudiants enregistrés.</p>
+        <p>Consultation, modification et suppression logique des dossiers étudiants.</p>
       </div>
       <BaseButton variant="secondary" :disabled="loading" @click="load">
         <AppIcon name="refresh" :size="17" />
@@ -99,11 +132,7 @@ onMounted(load);
           />
         </label>
         <label class="checkbox-field" for="include-deleted-students">
-          <input
-            id="include-deleted-students"
-            v-model="includeDeleted"
-            type="checkbox"
-          />
+          <input id="include-deleted-students" v-model="includeDeleted" type="checkbox" />
           <span>Afficher les étudiants supprimés</span>
         </label>
         <BaseButton type="submit" variant="secondary" :disabled="loading">
@@ -118,7 +147,9 @@ onMounted(load);
       <p v-if="loading" class="loading-state">Chargement des étudiants…</p>
       <div class="table-region students-table-region">
         <table class="data-table students-table">
-          <caption>Dossiers étudiants de l’ENSP Maroua</caption>
+          <caption>
+            Dossiers étudiants de l’ENSP Maroua
+          </caption>
           <thead>
             <tr>
               <th scope="col">Matricule</th>
@@ -151,9 +182,19 @@ onMounted(load);
                   <button
                     v-if="!student.deleted"
                     type="button"
+                    class="row-action"
+                    @click="openEdit(student)"
+                  >
+                    <AppIcon name="edit" :size="14" />
+                    Modifier
+                  </button>
+                  <button
+                    v-if="!student.deleted"
+                    type="button"
                     class="row-action row-action--danger"
                     @click="askDelete(student)"
                   >
+                    <AppIcon name="trash" :size="14" />
                     Supprimer
                   </button>
                   <span v-else class="muted">Archivé</span>
@@ -162,7 +203,11 @@ onMounted(load);
             </tr>
             <tr v-if="!loading && !students?.content.length">
               <td colspan="4" class="empty">
-                {{ query ? 'Aucun étudiant trouvé pour cette recherche.' : 'Aucun étudiant enregistré.' }}
+                {{
+                  query
+                    ? 'Aucun étudiant trouvé pour cette recherche.'
+                    : 'Aucun étudiant enregistré.'
+                }}
               </td>
             </tr>
           </tbody>
@@ -175,6 +220,15 @@ onMounted(load);
         </span>
       </footer>
     </section>
+
+    <StudentFormDialog
+      v-if="selectedStudent"
+      :student="selectedStudent"
+      :loading="formLoading"
+      :error="formError"
+      @close="closeEdit"
+      @submit="saveStudent"
+    />
 
     <ConfirmActionDialog
       v-if="pendingDelete"

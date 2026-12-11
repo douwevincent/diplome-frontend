@@ -12,6 +12,7 @@ import { saveDownload } from '@diplome/api-client';
 import {
   AppIcon,
   BaseButton,
+  LoadingIndicator,
   StatusBadge,
   formatDateOnly,
 } from '@diplome/ui';
@@ -30,6 +31,7 @@ const filters = reactive({
 });
 const page = ref<PageResponse<DiplomeListItem> | null>(null);
 const loading = ref(false);
+const qrArchiveDownloading = ref(false);
 const error = ref('');
 const message = ref('');
 const importResult = ref<ImportResult | null>(null);
@@ -85,11 +87,17 @@ async function handleImported(result: ImportResult): Promise<void> {
 }
 
 async function downloadArchive(): Promise<void> {
+  if (qrArchiveDownloading.value) return;
+  qrArchiveDownloading.value = true;
   error.value = '';
+  message.value = '';
   try {
     saveDownload(await api.downloadQrArchive(false));
+    message.value = 'Archive des QR codes téléchargée.';
   } catch (caught) {
     error.value = caught instanceof Error ? caught.message : 'Téléchargement impossible';
+  } finally {
+    qrArchiveDownloading.value = false;
   }
 }
 
@@ -168,9 +176,13 @@ onMounted(() => load());
           <AppIcon name="upload" :size="17" />
           Importer un fichier
         </BaseButton>
-        <BaseButton variant="secondary" @click="downloadArchive">
+        <BaseButton
+          variant="secondary"
+          :disabled="qrArchiveDownloading"
+          @click="downloadArchive"
+        >
           <AppIcon name="download" :size="17" />
-          Télécharger les QR
+          {{ qrArchiveDownloading ? 'Génération en cours…' : 'Télécharger les QR' }}
         </BaseButton>
         <BaseButton @click="openCreate">
           <AppIcon name="plus" :size="17" />
@@ -187,6 +199,11 @@ onMounted(() => load());
       <AppIcon name="check" :size="18" />
       <span>{{ message }}</span>
     </p>
+    <LoadingIndicator
+      v-if="qrArchiveDownloading"
+      label="Génération des QR codes en cours…"
+      description="Le téléchargement démarrera automatiquement dès que l’archive sera prête."
+    />
     <p v-if="importResult" class="success" role="status">
       <AppIcon name="check" :size="18" />
       <span>
@@ -294,6 +311,7 @@ onMounted(() => load());
               <td data-label="Actions">
                 <div class="row-actions">
                   <RouterLink class="row-action" :to="`/diplomes/${item.id}`">
+                    <AppIcon name="eye" :size="14" />
                     Ouvrir
                   </RouterLink>
                   <button
@@ -302,6 +320,7 @@ onMounted(() => load());
                     class="row-action"
                     @click="openEdit(item)"
                   >
+                    <AppIcon name="edit" :size="14" />
                     Modifier
                   </button>
                   <button
@@ -310,6 +329,7 @@ onMounted(() => load());
                     class="row-action row-action--danger"
                     @click="askDelete(item)"
                   >
+                    <AppIcon name="trash" :size="14" />
                     Supprimer
                   </button>
                 </div>

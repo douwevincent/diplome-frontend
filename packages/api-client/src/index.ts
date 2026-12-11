@@ -1,8 +1,6 @@
 import type { components } from './openapi';
 
-type OpenApiMention = NonNullable<
-  components['schemas']['DiplomeOptionsDto']['mentions']
->[number];
+type OpenApiMention = NonNullable<components['schemas']['DiplomeOptionsDto']['mentions']>[number];
 
 export const MENTION_VALUES = [
   'Passable / Pass.',
@@ -47,6 +45,13 @@ export interface Etudiant {
   deletedAt?: string | null;
   deletedBy?: string | null;
   deletionReason?: string | null;
+}
+
+export interface UpdateStudentPayload {
+  matricule: string;
+  nom: string;
+  dateDeNaissance: string;
+  lieuDeNaissance: string;
 }
 
 export interface TypeDiplome {
@@ -233,11 +238,7 @@ export interface ReferenceResource {
   deletionReason?: string | null;
 }
 
-export type EditableReferenceKind =
-  | 'departements'
-  | 'specialites'
-  | 'types-diplomes'
-  | 'parcours';
+export type EditableReferenceKind = 'departements' | 'specialites' | 'types-diplomes' | 'parcours';
 export type ReferenceKind = EditableReferenceKind;
 
 export type DepartementRequest = components['schemas']['DepartementRequest'];
@@ -292,6 +293,7 @@ export interface UserListParams {
 }
 
 export type TokenProvider = () => string | null | undefined;
+export type UnauthorizedHandler = () => void;
 
 export class ApiError extends Error {
   constructor(
@@ -308,6 +310,7 @@ export class DiplomeApiClient {
   constructor(
     private readonly baseUrl = '/api',
     private readonly tokenProvider: TokenProvider = () => null,
+    private readonly unauthorizedHandler: UnauthorizedHandler = () => undefined,
   ) {}
 
   async login(username: string, password: string): Promise<string> {
@@ -473,6 +476,10 @@ export class DiplomeApiClient {
     return this.request('/etudiants', { query: { q, includeDeleted, size: 100 } });
   }
 
+  updateStudent(id: number, payload: UpdateStudentPayload): Promise<Etudiant> {
+    return this.request(`/etudiants/${id}`, { method: 'PUT', body: payload });
+  }
+
   deleteStudent(id: number, reason?: string): Promise<void> {
     return this.request(`/etudiants/${id}`, {
       method: 'DELETE',
@@ -503,21 +510,14 @@ export class DiplomeApiClient {
     return this.request(`/${kind}/${id}/restore`, { method: 'POST' });
   }
 
-  deleteReference(
-    kind: ReferenceKind,
-    id: number,
-    reason?: string,
-  ): Promise<void> {
+  deleteReference(kind: ReferenceKind, id: number, reason?: string): Promise<void> {
     return this.request(`/${kind}/${id}`, {
       method: 'DELETE',
       query: reason ? { reason } : {},
     });
   }
 
-  private async request<T>(
-    path: string,
-    options: RequestOptions = {},
-  ): Promise<T> {
+  private async request<T>(path: string, options: RequestOptions = {}): Promise<T> {
     const headers = new Headers(options.headers);
     const token = this.tokenProvider();
     if (token) headers.set('Authorization', `Bearer ${token}`);
@@ -535,6 +535,8 @@ export class DiplomeApiClient {
       headers,
       body,
     });
+
+    if (response.status === 401 && token) this.unauthorizedHandler();
 
     if (!response.ok) {
       let payload: unknown = null;
@@ -562,6 +564,7 @@ export class DiplomeApiClient {
       method: options.method ?? 'GET',
       headers,
     });
+    if (response.status === 401 && token) this.unauthorizedHandler();
     if (!response.ok) {
       throw new ApiError(`Téléchargement impossible (${response.status})`, response.status, null);
     }
