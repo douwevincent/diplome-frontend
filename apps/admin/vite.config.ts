@@ -4,7 +4,15 @@ import vue from '@vitejs/plugin-vue';
 
 export default defineConfig({
   base: process.env.VITE_ADMIN_BASE_PATH ?? '/admin/',
-  plugins: [vue()],
+  plugins: [
+    vue({
+      template: {
+        compilerOptions: {
+          isCustomElement: (tag) => tag === 'search',
+        },
+      },
+    }),
+  ],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
