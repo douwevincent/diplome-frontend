@@ -11,7 +11,7 @@ interface SessionRouter {
 }
 
 interface SessionAuth {
-  readonly token: string | null;
+  readonly isAuthenticated: boolean;
   logout(): void;
 }
 
@@ -41,7 +41,7 @@ export function redirectExpiredSessionToLogin(
   router: SessionRouter,
   auth: SessionAuth,
 ): Promise<unknown> | null {
-  if (!auth.token) return null;
+  if (!auth.isAuthenticated) return null;
 
   const currentRoute = router.currentRoute.value;
   const redirect = currentRoute.meta.public ? null : currentRoute.fullPath;

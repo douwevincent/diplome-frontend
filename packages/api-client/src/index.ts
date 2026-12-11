@@ -298,7 +298,17 @@ export interface UserListParams {
 }
 
 export type TokenProvider = () => string | null | undefined;
+export type RefreshTokenProvider = () => string | null | undefined;
 export type UnauthorizedHandler = () => void;
+
+export interface AuthTokens {
+  jwt: string;
+  refreshToken: string;
+  tokenType: string;
+  expiresIn: number;
+}
+
+export type TokensUpdatedHandler = (tokens: AuthTokens) => void;
 
 export class ApiError extends Error {
   constructor(
@@ -316,14 +326,15 @@ export class DiplomeApiClient {
     private readonly baseUrl = '/api',
     private readonly tokenProvider: TokenProvider = () => null,
     private readonly unauthorizedHandler: UnauthorizedHandler = () => undefined,
+    private readonly refreshTokenProvider: RefreshTokenProvider = () => null,
+    private readonly tokensUpdatedHandler: TokensUpdatedHandler = () => undefined,
   ) {}
 
-  async login(username: string, password: string): Promise<string> {
-    const response = await this.request<{ jwt: string }>('/auth/authenticate', {
+  login(username: string, password: string): Promise<AuthTokens> {
+    return this.request<AuthTokens>('/auth/authenticate', {
       method: 'POST',
       body: { username, password },
     });
-    return response.jwt;
   }
 
   changePassword(currentPassword: string, newPassword: string): Promise<void> {
@@ -331,6 +342,30 @@ export class DiplomeApiClient {
       method: 'POST',
       body: { currentPassword, newPassword },
     });
+  }
+
+  async logout(refreshToken: string): Promise<void> {
+    const response = await fetch(this.url('/auth/logout'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken }),
+    });
+    if (!response.ok) {
+      throw new ApiError(`Déconnexion impossible (${response.status})`, response.status, null);
+    }
+  }
+
+  refreshSession(): Promise<AuthTokens | null> {
+    if (!this.refreshPromise) {
+      this.refreshPromise = this.performRefresh().finally(() => {
+        this.refreshPromise = null;
+      });
+    }
+    return this.refreshPromise;
+  }
+
+  discardSession(): void {
+    this.refreshGeneration += 1;
   }
 
   listDiplomas(params: DiplomaListParams = {}): Promise<PageResponse<DiplomeListItem>> {
@@ -529,25 +564,7 @@ export class DiplomeApiClient {
   }
 
   private async request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-    const headers = new Headers(options.headers);
-    const token = this.tokenProvider();
-    if (token) headers.set('Authorization', `Bearer ${token}`);
-
-    let body: BodyInit | undefined;
-    if (options.formData) {
-      body = options.formData;
-    } else if (options.body !== undefined) {
-      headers.set('Content-Type', 'application/json');
-      body = JSON.stringify(options.body);
-    }
-
-    const response = await fetch(this.url(path, options.query), {
-      method: options.method ?? 'GET',
-      headers,
-      body,
-    });
-
-    if (response.status === 401 && token) this.unauthorizedHandler();
+    const response = await this.fetchWithRefresh(path, options);
 
     if (!response.ok) {
       let payload: unknown = null;
@@ -568,14 +585,7 @@ export class DiplomeApiClient {
   }
 
   private async download(path: string, options: RequestOptions = {}): Promise<DownloadFile> {
-    const headers = new Headers(options.headers);
-    const token = this.tokenProvider();
-    if (token) headers.set('Authorization', `Bearer ${token}`);
-    const response = await fetch(this.url(path, options.query), {
-      method: options.method ?? 'GET',
-      headers,
-    });
-    if (response.status === 401 && token) this.unauthorizedHandler();
+    const response = await this.fetchWithRefresh(path, options);
     if (!response.ok) {
       throw new ApiError(`Téléchargement impossible (${response.status})`, response.status, null);
     }
@@ -585,6 +595,80 @@ export class DiplomeApiClient {
       blob: await response.blob(),
       filename: match?.[1] ?? 'telechargement',
     };
+  }
+
+  private async fetchWithRefresh(path: string, options: RequestOptions): Promise<Response> {
+    const token = this.tokenProvider() ?? null;
+    let response = await this.fetchOnce(path, options, token);
+    if (response.status !== 401 || path === '/auth/authenticate') return response;
+
+    const currentToken = this.tokenProvider() ?? null;
+    const refreshed =
+      currentToken && currentToken !== token ? { jwt: currentToken } : await this.refreshSession();
+    const retryToken = refreshed?.jwt ?? this.tokenProvider() ?? null;
+
+    if (retryToken && retryToken !== token) {
+      response = await this.fetchOnce(path, options, retryToken);
+      if (response.status !== 401) return response;
+    }
+
+    if (token || this.refreshTokenProvider()) this.unauthorizedHandler();
+    return response;
+  }
+
+  private fetchOnce(
+    path: string,
+    options: RequestOptions,
+    token: string | null,
+  ): Promise<Response> {
+    const headers = new Headers(options.headers);
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+
+    let body: BodyInit | undefined;
+    if (options.formData) {
+      body = options.formData;
+    } else if (options.body !== undefined) {
+      headers.set('Content-Type', 'application/json');
+      body = JSON.stringify(options.body);
+    }
+
+    return fetch(this.url(path, options.query), {
+      method: options.method ?? 'GET',
+      headers,
+      body,
+    });
+  }
+
+  private async performRefresh(): Promise<AuthTokens | null> {
+    const refreshToken = this.refreshTokenProvider();
+    if (!refreshToken) return null;
+    const refreshGeneration = this.refreshGeneration;
+
+    try {
+      const response = await fetch(this.url('/auth/refresh'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken }),
+      });
+      if (!response.ok) return null;
+
+      const payload = (await response.json()) as Partial<AuthTokens>;
+      if (
+        typeof payload.jwt !== 'string' ||
+        !payload.jwt ||
+        typeof payload.refreshToken !== 'string' ||
+        !payload.refreshToken
+      ) {
+        return null;
+      }
+
+      const tokens = payload as AuthTokens;
+      if (refreshGeneration !== this.refreshGeneration) return null;
+      this.tokensUpdatedHandler(tokens);
+      return tokens;
+    } catch {
+      return null;
+    }
   }
 
   private url(path: string, query?: QueryValues): string {
@@ -597,6 +681,9 @@ export class DiplomeApiClient {
     });
     return url.toString();
   }
+
+  private refreshPromise: Promise<AuthTokens | null> | null = null;
+  private refreshGeneration = 0;
 }
 
 export interface DownloadFile {

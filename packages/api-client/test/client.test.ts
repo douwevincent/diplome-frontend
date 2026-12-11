@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { DiplomeApiClient, MENTION_VALUES } from '../src';
+import { DiplomeApiClient, MENTION_VALUES, type AuthTokens } from '../src';
 
 describe('DiplomeApiClient', () => {
   it('exposes the canonical mention contract', () => {
@@ -149,6 +149,146 @@ describe('DiplomeApiClient', () => {
       message: 'Session expirée',
     });
     expect(onUnauthorized).toHaveBeenCalledOnce();
+  });
+
+  it('refreshes an expired access token and retries the request', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: 'JWT expiré' }), {
+          status: 401,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            jwt: 'access-token-new',
+            refreshToken: 'refresh-token-new',
+            tokenType: 'Bearer',
+            expiresIn: 300,
+          }),
+          {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ content: [] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('window', { location: { origin: 'https://example.test' } });
+    const onUnauthorized = vi.fn();
+    const onTokensUpdated = vi.fn();
+    let accessToken = 'access-token-expired';
+    let refreshToken = 'refresh-token-old';
+    onTokensUpdated.mockImplementation((tokens: AuthTokens) => {
+      accessToken = tokens.jwt;
+      refreshToken = tokens.refreshToken;
+    });
+    const client = new DiplomeApiClient(
+      '/api',
+      () => accessToken,
+      onUnauthorized,
+      () => refreshToken,
+      onTokensUpdated,
+    );
+
+    await expect(client.listDiplomas()).resolves.toEqual({ content: [] });
+
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    const [refreshUrl, refreshOptions] = fetchMock.mock.calls[1]!;
+    expect(String(refreshUrl)).toBe('https://example.test/api/auth/refresh');
+    expect(JSON.parse(refreshOptions.body as string)).toEqual({
+      refreshToken: 'refresh-token-old',
+    });
+    expect(new Headers(refreshOptions.headers).get('Authorization')).toBeNull();
+    expect(onTokensUpdated).toHaveBeenCalledWith({
+      jwt: 'access-token-new',
+      refreshToken: 'refresh-token-new',
+      tokenType: 'Bearer',
+      expiresIn: 300,
+    });
+
+    const [, retryOptions] = fetchMock.mock.calls[2]!;
+    expect(new Headers(retryOptions.headers).get('Authorization')).toBe(
+      'Bearer access-token-new',
+    );
+    expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+
+  it('uses a single refresh request for concurrent rejected requests', async () => {
+    let protectedRequests = 0;
+    let refreshRequests = 0;
+    const fetchMock = vi.fn(async (url: string | URL | Request) => {
+      if (String(url).endsWith('/auth/refresh')) {
+        refreshRequests += 1;
+        await Promise.resolve();
+        return new Response(
+          JSON.stringify({
+            jwt: 'access-token-new',
+            refreshToken: 'refresh-token-new',
+            tokenType: 'Bearer',
+            expiresIn: 300,
+          }),
+          {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          },
+        );
+      }
+
+      protectedRequests += 1;
+      if (protectedRequests <= 2) {
+        return new Response(JSON.stringify({ error: 'JWT expiré' }), {
+          status: 401,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(JSON.stringify({ content: [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('window', { location: { origin: 'https://example.test' } });
+    let accessToken = 'access-token-expired';
+    let refreshToken = 'refresh-token-old';
+    const client = new DiplomeApiClient(
+      '/api',
+      () => accessToken,
+      vi.fn(),
+      () => refreshToken,
+      (tokens) => {
+        accessToken = tokens.jwt;
+        refreshToken = tokens.refreshToken;
+      },
+    );
+
+    await Promise.all([client.listDiplomas(), client.listDiplomas()]);
+
+    expect(refreshRequests).toBe(1);
+    expect(protectedRequests).toBe(4);
+  });
+
+  it('revokes the current refresh token on logout', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('window', { location: { origin: 'https://example.test' } });
+    const client = new DiplomeApiClient('/api');
+
+    await client.logout('refresh-token-current');
+
+    const [url, options] = fetchMock.mock.calls[0]!;
+    expect(String(url)).toBe('https://example.test/api/auth/logout');
+    expect(options.method).toBe('POST');
+    expect(JSON.parse(options.body as string)).toEqual({
+      refreshToken: 'refresh-token-current',
+    });
   });
 
   it('sends a canonical mention when updating a diploma', async () => {

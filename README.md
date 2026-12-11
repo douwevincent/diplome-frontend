@@ -54,8 +54,9 @@ incompatible de l'API doit être répercutée dans ce package et dans ses tests.
 
 ## Sécurité
 
-Les applis ne contiennent aucune clé privée. Le back-office conserve le JWT en
-mémoire ou `sessionStorage`. La PWA ne contient que des clés publiques et des
-instantanés signés. Le service worker et la caméra exigent HTTPS.
+Les applis ne contiennent aucune clé privée. Le back-office conserve la paire
+JWT et refresh token dans `sessionStorage`, jamais dans `localStorage`. La PWA
+ne contient que des clés publiques et des instantanés signés. Le service worker
+et la caméra exigent HTTPS.
 
 Le déploiement Nginx est fourni dans `deploy/nginx.conf`.

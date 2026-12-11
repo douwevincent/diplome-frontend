@@ -27,7 +27,7 @@ describe('session expiration', () => {
       replace,
     };
 
-    await redirectExpiredSessionToLogin(router, { token: 'expired-token', logout });
+    await redirectExpiredSessionToLogin(router, { isAuthenticated: true, logout });
 
     expect(logout).toHaveBeenCalledOnce();
     expect(replace).toHaveBeenCalledWith({

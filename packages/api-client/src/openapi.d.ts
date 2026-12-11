@@ -52,6 +52,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/etudiants/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get"];
+        put: operations["update_3"];
+        post?: never;
+        delete: operations["delete_3"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/diplomes/{id}": {
         parameters: {
             query?: never;
@@ -60,9 +76,9 @@ export interface paths {
             cookie?: never;
         };
         get: operations["detail"];
-        put: operations["update_3"];
+        put: operations["update_4"];
         post?: never;
-        delete: operations["delete_3"];
+        delete: operations["delete_4"];
         options?: never;
         head?: never;
         patch?: never;
@@ -76,9 +92,9 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["update_4"];
+        put: operations["update_5"];
         post?: never;
-        delete: operations["delete_4"];
+        delete: operations["delete_5"];
         options?: never;
         head?: never;
         patch?: never;
@@ -91,10 +107,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get"];
+        get: operations["get_1"];
         put: operations["updateEmail"];
         post?: never;
-        delete: operations["delete_5"];
+        delete: operations["delete_6"];
         options?: never;
         head?: never;
         patch?: never;
@@ -276,22 +292,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/diplomes/import/preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["previewFile"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/diplomes/import": {
         parameters: {
             query?: never;
@@ -302,6 +302,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["importFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/diplomes/import/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["previewFile"];
         delete?: never;
         options?: never;
         head?: never;
@@ -334,6 +350,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["restore_3"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["refresh"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["logout"];
         delete?: never;
         options?: never;
         head?: never;
@@ -564,22 +612,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/etudiants/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["get_1"];
-        put?: never;
-        post?: never;
-        delete: operations["delete_6"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/diplomes/{id}/signature": {
         parameters: {
             query?: never;
@@ -732,6 +764,25 @@ export interface components {
             /** Format: int64 */
             typeDiplomeId: number;
         };
+        UpdateEtudiantRequest: {
+            matricule: string;
+            nom: string;
+            dateDeNaissance: string;
+            lieuDeNaissance: string;
+        };
+        EtudiantAdminDto: {
+            /** Format: int64 */
+            id?: number;
+            matricule?: string;
+            nom?: string;
+            dateDeNaissance?: string;
+            lieuDeNaissance?: string;
+            deleted?: boolean;
+            /** Format: date-time */
+            deletedAt?: string;
+            deletedBy?: string;
+            deletionReason?: string;
+        };
         DepartementDto: {
             /** Format: int64 */
             id?: number;
@@ -757,7 +808,6 @@ export interface components {
             id?: number;
             matricule?: string;
             nom?: string;
-            /** Format: date */
             dateDeNaissance?: string;
             lieuDeNaissance?: string;
         };
@@ -879,6 +929,11 @@ export interface components {
             /** Format: int64 */
             installedRegistryVersion?: number;
         };
+        DiplomeImportMapping: {
+            columns?: {
+                [key: string]: number;
+            };
+        };
         DiplomeImportError: {
             /** Format: int64 */
             row?: number;
@@ -896,15 +951,9 @@ export interface components {
             label?: string;
             required?: boolean;
         };
-        DiplomeImportSourceColumnDto: {
-            /** Format: int32 */
-            index?: number;
-            name?: string;
-            sampleValues?: string[];
-        };
         DiplomeImportPreviewDto: {
             format?: string;
-            sheet?: string | null;
+            sheet?: string;
             fields?: components["schemas"]["DiplomeImportFieldDto"][];
             sourceColumns?: components["schemas"]["DiplomeImportSourceColumnDto"][];
             suggestedMapping?: {
@@ -912,10 +961,21 @@ export interface components {
             };
             unmappedRequired?: string[];
         };
-        DiplomeImportMapping: {
-            columns?: {
-                [key: string]: number;
-            };
+        DiplomeImportSourceColumnDto: {
+            /** Format: int32 */
+            index?: number;
+            name?: string;
+            sampleValues?: string[];
+        };
+        RefreshTokenRequest: {
+            refreshToken: string;
+        };
+        AuthenticationResponse: {
+            jwt?: string;
+            refreshToken?: string;
+            tokenType?: string;
+            /** Format: int64 */
+            expiresIn?: number;
         };
         ChangePasswordRequest: {
             currentPassword: string;
@@ -924,9 +984,6 @@ export interface components {
         AuthenticationRequest: {
             username?: string;
             password?: string;
-        };
-        AuthenticationResponse: {
-            jwt?: string;
         };
         CreateUtilisateurRequest: {
             username: string;
@@ -956,20 +1013,6 @@ export interface components {
             /** Format: int32 */
             size?: number;
             sort?: string[];
-        };
-        EtudiantAdminDto: {
-            /** Format: int64 */
-            id?: number;
-            matricule?: string;
-            nom?: string;
-            /** Format: date */
-            dateDeNaissance?: string;
-            lieuDeNaissance?: string;
-            deleted?: boolean;
-            /** Format: date-time */
-            deletedAt?: string;
-            deletedBy?: string;
-            deletionReason?: string;
         };
         PageResponseEtudiantAdminDto: {
             content?: components["schemas"]["EtudiantAdminDto"][];
@@ -1232,7 +1275,7 @@ export interface operations {
             };
         };
     };
-    detail: {
+    get: {
         parameters: {
             query?: never;
             header?: never;
@@ -1249,7 +1292,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["DiplomeDetailDto"];
+                    "*/*": components["schemas"]["EtudiantAdminDto"];
                 };
             };
         };
@@ -1265,7 +1308,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DiplomeDto"];
+                "application/json": components["schemas"]["UpdateEtudiantRequest"];
             };
         };
         responses: {
@@ -1275,7 +1318,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["DiplomeDetailDto"];
+                    "*/*": components["schemas"]["EtudiantAdminDto"];
                 };
             };
         };
@@ -1302,6 +1345,28 @@ export interface operations {
             };
         };
     };
+    detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DiplomeDetailDto"];
+                };
+            };
+        };
+    };
     update_4: {
         parameters: {
             query?: never;
@@ -1313,7 +1378,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DepartementRequest"];
+                "application/json": components["schemas"]["DiplomeDto"];
             };
         };
         responses: {
@@ -1323,7 +1388,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ReferenceResourceDto"];
+                    "*/*": components["schemas"]["DiplomeDetailDto"];
                 };
             };
         };
@@ -1350,7 +1415,55 @@ export interface operations {
             };
         };
     };
-    get: {
+    update_5: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DepartementRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReferenceResourceDto"];
+                };
+            };
+        };
+    };
+    delete_5: {
+        parameters: {
+            query?: {
+                reason?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -1398,7 +1511,7 @@ export interface operations {
             };
         };
     };
-    delete_5: {
+    delete_6: {
         parameters: {
             query?: {
                 reason?: string;
@@ -1676,7 +1789,6 @@ export interface operations {
         parameters: {
             query?: {
                 all?: boolean;
-                /** Format: int32 */
                 year?: number;
             };
             header?: never;
@@ -1769,33 +1881,6 @@ export interface operations {
             };
         };
     };
-    previewFile: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "multipart/form-data": {
-                    /** Format: binary */
-                    file: string;
-                };
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["DiplomeImportPreviewDto"];
-                };
-            };
-        };
-    };
     importFile: {
         parameters: {
             query?: never;
@@ -1820,6 +1905,33 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["DiplomeImportResult"];
+                };
+            };
+        };
+    };
+    previewFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DiplomeImportPreviewDto"];
                 };
             };
         };
@@ -1889,6 +2001,52 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["ReferenceResourceDto"];
                 };
+            };
+        };
+    };
+    refresh: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefreshTokenRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AuthenticationResponse"];
+                };
+            };
+        };
+    };
+    logout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefreshTokenRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -2248,50 +2406,6 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["PageResponseEtudiantAdminDto"];
                 };
-            };
-        };
-    };
-    get_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["EtudiantAdminDto"];
-                };
-            };
-        };
-    };
-    delete_6: {
-        parameters: {
-            query?: {
-                reason?: string;
-            };
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };
