@@ -181,6 +181,31 @@ export interface ImportResult {
   errors: Array<{ row: number; message: string }>;
 }
 
+export type ImportFormat = 'CSV' | 'XLSX';
+
+export interface ImportField {
+  key: string;
+  label: string;
+  required: boolean;
+}
+
+export interface ImportSourceColumn {
+  index: number;
+  name: string;
+  sampleValues: string[];
+}
+
+export interface ImportPreview {
+  format: ImportFormat;
+  sheet: string | null;
+  fields: ImportField[];
+  sourceColumns: ImportSourceColumn[];
+  suggestedMapping: Record<string, number>;
+  unmappedRequired: string[];
+}
+
+export type ImportColumnMapping = Record<string, number>;
+
 export interface User {
   id: number;
   username: string;
@@ -358,10 +383,26 @@ export class DiplomeApiClient {
     });
   }
 
-  importCsv(file: File): Promise<ImportResult> {
+  previewImport(file: File): Promise<ImportPreview> {
     const body = new FormData();
     body.append('file', file);
+    return this.request('/diplomes/import/preview', { method: 'POST', formData: body });
+  }
+
+  importDiplomas(file: File, mapping: ImportColumnMapping = {}): Promise<ImportResult> {
+    const body = new FormData();
+    body.append('file', file);
+    if (Object.keys(mapping).length) {
+      body.append(
+        'mapping',
+        new Blob([JSON.stringify({ columns: mapping })], { type: 'application/json' }),
+      );
+    }
     return this.request('/diplomes/import', { method: 'POST', formData: body });
+  }
+
+  importCsv(file: File, mapping: ImportColumnMapping = {}): Promise<ImportResult> {
+    return this.importDiplomas(file, mapping);
   }
 
   downloadQr(id: number): Promise<DownloadFile> {

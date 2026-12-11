@@ -276,6 +276,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/diplomes/import/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["previewFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/diplomes/import": {
         parameters: {
             query?: never;
@@ -285,7 +301,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["importCsv"];
+        post: operations["importFile"];
         delete?: never;
         options?: never;
         head?: never;
@@ -863,17 +879,43 @@ export interface components {
             /** Format: int64 */
             installedRegistryVersion?: number;
         };
-        CsvImportError: {
+        DiplomeImportError: {
             /** Format: int64 */
             row?: number;
             message?: string;
         };
-        CsvImportResult: {
+        DiplomeImportResult: {
             /** Format: int32 */
             imported?: number;
             /** Format: int32 */
             skipped?: number;
-            errors?: components["schemas"]["CsvImportError"][];
+            errors?: components["schemas"]["DiplomeImportError"][];
+        };
+        DiplomeImportFieldDto: {
+            key?: string;
+            label?: string;
+            required?: boolean;
+        };
+        DiplomeImportSourceColumnDto: {
+            /** Format: int32 */
+            index?: number;
+            name?: string;
+            sampleValues?: string[];
+        };
+        DiplomeImportPreviewDto: {
+            format?: string;
+            sheet?: string | null;
+            fields?: components["schemas"]["DiplomeImportFieldDto"][];
+            sourceColumns?: components["schemas"]["DiplomeImportSourceColumnDto"][];
+            suggestedMapping?: {
+                [key: string]: number;
+            };
+            unmappedRequired?: string[];
+        };
+        DiplomeImportMapping: {
+            columns?: {
+                [key: string]: number;
+            };
         };
         ChangePasswordRequest: {
             currentPassword: string;
@@ -1725,7 +1767,7 @@ export interface operations {
             };
         };
     };
-    importCsv: {
+    previewFile: {
         parameters: {
             query?: never;
             header?: never;
@@ -1747,7 +1789,35 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["CsvImportResult"];
+                    "*/*": components["schemas"]["DiplomeImportPreviewDto"];
+                };
+            };
+        };
+    };
+    importFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    mapping?: components["schemas"]["DiplomeImportMapping"];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DiplomeImportResult"];
                 };
             };
         };

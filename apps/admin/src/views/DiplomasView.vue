@@ -166,7 +166,7 @@ onMounted(() => load());
       <div class="actions">
         <BaseButton variant="secondary" @click="showImport = true">
           <AppIcon name="upload" :size="17" />
-          Importer CSV
+          Importer un fichier
         </BaseButton>
         <BaseButton variant="secondary" @click="downloadArchive">
           <AppIcon name="download" :size="17" />

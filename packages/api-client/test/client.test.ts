@@ -30,6 +30,64 @@ describe('DiplomeApiClient', () => {
     expect(new Headers(options.headers).get('Authorization')).toBe('Bearer token-test');
   });
 
+  it('previews a CSV or Excel file before import', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          format: 'XLSX',
+          sheet: 'Diplomes',
+          fields: [],
+          sourceColumns: [],
+          suggestedMapping: {},
+          unmappedRequired: [],
+        }),
+        {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        },
+      ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('window', { location: { origin: 'https://example.test' } });
+
+    const file = new File(['contenu'], 'diplomes.xlsx');
+    const client = new DiplomeApiClient('/api', () => 'token-test');
+    await client.previewImport(file);
+
+    const [url, options] = fetchMock.mock.calls[0]!;
+    expect(String(url)).toBe('https://example.test/api/diplomes/import/preview');
+    expect(options.method).toBe('POST');
+    expect((options.body as FormData).get('file')).toBe(file);
+  });
+
+  it('imports a file with its JSON column mapping', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ imported: 2, skipped: 0, errors: [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('window', { location: { origin: 'https://example.test' } });
+
+    const file = new File(['contenu'], 'diplomes.csv');
+    const client = new DiplomeApiClient('/api');
+    await client.importDiplomas(file, {
+      numero_diplome: 4,
+      matricule: 0,
+    });
+
+    const [url, options] = fetchMock.mock.calls[0]!;
+    const body = options.body as FormData;
+    const mapping = body.get('mapping');
+    expect(String(url)).toBe('https://example.test/api/diplomes/import');
+    expect(body.get('file')).toBe(file);
+    expect(mapping).toBeInstanceOf(Blob);
+    expect(await (mapping as Blob).text()).toBe(
+      JSON.stringify({ columns: { numero_diplome: 4, matricule: 0 } }),
+    );
+  });
+
   it('exposes backend errors', async () => {
     vi.stubGlobal(
       'fetch',
