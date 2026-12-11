@@ -281,6 +281,11 @@ export interface DiplomaListParams {
   sort?: string;
 }
 
+export interface QrArchiveParams {
+  all?: boolean;
+  year?: number;
+}
+
 export interface UserListParams {
   q?: string;
   role?: UserRole;
@@ -412,8 +417,14 @@ export class DiplomeApiClient {
     return this.download(`/diplomes/${id}/qr`);
   }
 
-  downloadQrArchive(all = false): Promise<DownloadFile> {
-    return this.download(`/generate/qr?all=${all}`, { method: 'POST' });
+  downloadQrArchive(params: QrArchiveParams = {}): Promise<DownloadFile> {
+    return this.download('/generate/qr', {
+      method: 'POST',
+      query: {
+        all: params.all,
+        year: params.year,
+      },
+    });
   }
 
   downloadRegistrySnapshot(): Promise<DownloadFile> {

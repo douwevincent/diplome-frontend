@@ -7,17 +7,18 @@ import type {
   DocumentStatus,
   ImportResult,
   PageResponse,
+  QrArchiveParams,
 } from '@diplome/api-client';
 import { saveDownload } from '@diplome/api-client';
 import {
   AppIcon,
   BaseButton,
-  LoadingIndicator,
   StatusBadge,
   formatDateOnly,
 } from '@diplome/ui';
 import ConfirmActionDialog from '../components/ConfirmActionDialog.vue';
 import DiplomaFormDialog from '../components/DiplomaFormDialog.vue';
+import ExportQrDialog from '../components/ExportQrDialog.vue';
 import ImportDiplomasDialog from '../components/ImportDiplomasDialog.vue';
 import { api } from '../services/api';
 
@@ -32,6 +33,8 @@ const filters = reactive({
 const page = ref<PageResponse<DiplomeListItem> | null>(null);
 const loading = ref(false);
 const qrArchiveDownloading = ref(false);
+const showQrExport = ref(false);
+const qrExportError = ref('');
 const error = ref('');
 const message = ref('');
 const importResult = ref<ImportResult | null>(null);
@@ -86,16 +89,32 @@ async function handleImported(result: ImportResult): Promise<void> {
   await load();
 }
 
-async function downloadArchive(): Promise<void> {
+function openQrExport(): void {
+  qrExportError.value = '';
+  showQrExport.value = true;
+}
+
+function closeQrExport(): void {
+  if (qrArchiveDownloading.value) return;
+  showQrExport.value = false;
+  qrExportError.value = '';
+}
+
+async function exportQrArchive(params: QrArchiveParams): Promise<void> {
   if (qrArchiveDownloading.value) return;
   qrArchiveDownloading.value = true;
+  qrExportError.value = '';
   error.value = '';
   message.value = '';
   try {
-    saveDownload(await api.downloadQrArchive(false));
-    message.value = 'Archive des QR codes téléchargée.';
+    saveDownload(await api.downloadQrArchive(params));
+    showQrExport.value = false;
+    message.value = params.year
+      ? `Archive des QR codes de ${params.year} téléchargée.`
+      : 'Archive des QR codes en attente téléchargée.';
   } catch (caught) {
-    error.value = caught instanceof Error ? caught.message : 'Téléchargement impossible';
+    qrExportError.value =
+      caught instanceof Error ? caught.message : 'Téléchargement impossible';
   } finally {
     qrArchiveDownloading.value = false;
   }
@@ -176,13 +195,9 @@ onMounted(() => load());
           <AppIcon name="upload" :size="17" />
           Importer un fichier
         </BaseButton>
-        <BaseButton
-          variant="secondary"
-          :disabled="qrArchiveDownloading"
-          @click="downloadArchive"
-        >
+        <BaseButton variant="secondary" @click="openQrExport">
           <AppIcon name="download" :size="17" />
-          {{ qrArchiveDownloading ? 'Génération en cours…' : 'Télécharger les QR' }}
+          Exporter les QR
         </BaseButton>
         <BaseButton @click="openCreate">
           <AppIcon name="plus" :size="17" />
@@ -199,11 +214,6 @@ onMounted(() => load());
       <AppIcon name="check" :size="18" />
       <span>{{ message }}</span>
     </p>
-    <LoadingIndicator
-      v-if="qrArchiveDownloading"
-      label="Génération des QR codes en cours…"
-      description="Le téléchargement démarrera automatiquement dès que l’archive sera prête."
-    />
     <p v-if="importResult" class="success" role="status">
       <AppIcon name="check" :size="18" />
       <span>
@@ -370,6 +380,14 @@ onMounted(() => load());
       v-if="showImport"
       @close="showImport = false"
       @imported="handleImported"
+    />
+
+    <ExportQrDialog
+      v-if="showQrExport"
+      :loading="qrArchiveDownloading"
+      :error="qrExportError"
+      @close="closeQrExport"
+      @submit="exportQrArchive"
     />
 
     <DiplomaFormDialog

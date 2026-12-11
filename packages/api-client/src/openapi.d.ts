@@ -1676,6 +1676,8 @@ export interface operations {
         parameters: {
             query?: {
                 all?: boolean;
+                /** Format: int32 */
+                year?: number;
             };
             header?: never;
             path?: never;

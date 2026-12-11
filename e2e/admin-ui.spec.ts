@@ -242,6 +242,16 @@ async function mockAdminApi(
       }
       return route.fulfill({ json: diplomas });
     }
+    if (path === '/api/generate/qr' && route.request().method() === 'POST') {
+      return route.fulfill({
+        status: 200,
+        headers: {
+          'Content-Type': 'application/zip',
+          'Content-Disposition': 'attachment; filename="qrcodes-2026.zip"',
+        },
+        body: 'archive',
+      });
+    }
     if (path === '/api/admin/utilisateurs') return route.fulfill({ json: users });
     if (path === '/api/etudiants') return route.fulfill({ json: students });
     if (path === '/api/etudiants/1' && route.request().method() === 'PUT') {
@@ -357,6 +367,35 @@ test('renders the converted administration routes without page overflow', async 
       ),
     )
     .toBe(true);
+});
+
+test('exports QR codes for a selected delivery year', async ({ page }) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem('diplome.admin.token', 'test-token');
+    sessionStorage.setItem('diplome.admin.username', 'hamadou.bello');
+  });
+  await mockAdminApi(page);
+  await page.goto('/admin/diplomes');
+
+  await page.getByRole('button', { name: 'Exporter les QR' }).click();
+  const exportDialog = page.getByRole('dialog', { name: 'Exporter les QR codes' });
+  await expect(exportDialog).toBeVisible();
+
+  const yearInput = exportDialog.getByRole('spinbutton', { name: 'Année de délivrance' });
+  await expect(yearInput).toBeFocused();
+  await yearInput.fill('2026');
+
+  const archiveRequest = page.waitForRequest(
+    (request) =>
+      request.method() === 'POST' &&
+      new URL(request.url()).pathname === '/api/generate/qr' &&
+      new URL(request.url()).searchParams.get('year') === '2026',
+  );
+  await exportDialog.getByRole('button', { name: 'Exporter l’année 2026' }).click();
+
+  await archiveRequest;
+  await expect(exportDialog).not.toBeVisible();
+  await expect(page.getByText('Archive des QR codes de 2026 téléchargée.')).toBeVisible();
 });
 
 test('creates, edits and deletes reference data through the administrative forms', async ({

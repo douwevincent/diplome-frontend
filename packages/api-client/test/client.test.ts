@@ -88,6 +88,29 @@ describe('DiplomeApiClient', () => {
     );
   });
 
+  it('downloads the QR archive for a delivery year', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response('archive', {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/zip',
+          'Content-Disposition': 'attachment; filename="qrcodes-2026.zip"',
+        },
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('window', { location: { origin: 'https://example.test' } });
+
+    const client = new DiplomeApiClient('/api', () => 'token-test');
+    const archive = await client.downloadQrArchive({ year: 2026 });
+
+    const [url, options] = fetchMock.mock.calls[0]!;
+    expect(String(url)).toBe('https://example.test/api/generate/qr?year=2026');
+    expect(options.method).toBe('POST');
+    expect(new Headers(options.headers).get('Authorization')).toBe('Bearer token-test');
+    expect(archive.filename).toBe('qrcodes-2026.zip');
+  });
+
   it('exposes backend errors', async () => {
     vi.stubGlobal(
       'fetch',
